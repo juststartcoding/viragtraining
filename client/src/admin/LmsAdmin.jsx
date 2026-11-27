@@ -6,7 +6,7 @@ import {
   FaUserPlus, FaRupeeSign, FaClipboardList, FaCalendarAlt, FaCheck, FaTimes, FaBan,
 } from 'react-icons/fa';
 import { api, useApi, errMsg } from '../lib/api';
-import { fmtDateTime, fmtDate, inr, toLocalInput } from '../lib/format';
+import { fmtDateTime, fmtDate, inr, toLocalInput, rupees } from '../lib/format';
 import { Loader } from '../components/ui';
 import { Modal } from '../components/lms';
 
@@ -389,16 +389,23 @@ function StudentDetail({ id, onClose }) {
   const { data, reload } = useApi(`/admin/students/${id}`);
   const { data: courses } = useApi('/online-courses/admin/all', []);
   const { data: batches } = useApi('/batches/admin/all', []);
-  const [enroll, setEnroll] = useState({ kind: 'course', refId: '' });
+  const { data: classroom } = useApi('/courses/admin/all', []);
+  const [enroll, setEnroll] = useState({ kind: 'classroom', refId: '' });
   const [pw, setPw] = useState('');
   if (!data) return <Modal onClose={onClose}><Loader className="py-10" /></Modal>;
-  const { user, enrollments, orders } = data;
+  const { user, enrollments, orders, admissions = [] } = data;
 
   const doEnroll = async () => {
     if (!enroll.refId) return toast.error('Select a course or batch');
     try {
-      await api.post('/admin/enrollments', { userId: user._id, ...enroll });
-      toast.success('Enrolled');
+      if (enroll.kind === 'classroom') {
+        // classroom training = an admission (gets enrollment no. + admission date)
+        await api.post('/admin/admissions', { userId: user._id, courseId: enroll.refId, status: 'confirmed' });
+        toast.success('Admission confirmed – manage it under Admissions');
+      } else {
+        await api.post('/admin/enrollments', { userId: user._id, ...enroll });
+        toast.success('Enrolled');
+      }
       reload();
     } catch (err) {
       toast.error(errMsg(err));
@@ -417,7 +424,7 @@ function StudentDetail({ id, onClose }) {
       toast.error(errMsg(err));
     }
   };
-  const options = enroll.kind === 'course' ? courses : batches;
+  const options = enroll.kind === 'classroom' ? classroom : enroll.kind === 'course' ? courses : batches;
 
   return (
     <Modal wide onClose={onClose}>
@@ -429,7 +436,22 @@ function StudentDetail({ id, onClose }) {
           <button onClick={() => update({ active: !user.active }, user.active ? 'Account disabled' : 'Account enabled')} className={`btn btn-sm ${user.active ? 'btn-danger' : 'btn-primary'}`}>{user.active ? 'Disable account' : 'Enable account'}</button>
         </div>
 
-        <h4 className="mb-2 mt-6 font-bold text-slate-900">Enrollments</h4>
+        <h4 className="mb-2 mt-6 font-bold text-slate-900">Classroom training (admissions)</h4>
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {admissions.map((a) => (
+            <li key={a._id} className={`flex flex-wrap items-center justify-between gap-2 p-3 text-sm ${a.status === 'cancelled' ? 'opacity-50' : ''}`}>
+              <div>
+                <span className="mr-2 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700">classroom</span>
+                <b className="text-slate-800">{a.courseTitle}</b>
+                <span className="ml-2 text-xs text-slate-500">{a.status}{a.enrollmentNo && ` · ${a.enrollmentNo}`}{a.admissionDate && ` · admitted ${fmtDate(a.admissionDate)}`}{a.feeTotal > 0 && ` · fees ${rupees(a.feePaid)} / ${rupees(a.feeTotal)}`}</span>
+              </div>
+              <Link to="/admin/admissions" className="btn btn-outline btn-sm">Manage</Link>
+            </li>
+          ))}
+          {!admissions.length && <li className="p-4 text-center text-sm text-slate-400">No classroom admissions</li>}
+        </ul>
+
+        <h4 className="mb-2 mt-6 font-bold text-slate-900">Online courses & live batches</h4>
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {enrollments.map((e) => (
             <li key={e._id} className={`flex items-center justify-between gap-3 p-3 text-sm ${e.status !== 'active' ? 'opacity-50' : ''}`}>
@@ -442,10 +464,14 @@ function StudentDetail({ id, onClose }) {
               <button onClick={() => toggle(e)} className="btn btn-outline btn-sm">{e.status === 'active' ? 'Revoke' : 'Restore'}</button>
             </li>
           ))}
-          {!enrollments.length && <li className="p-4 text-center text-sm text-slate-400">No enrollments</li>}
+          {!enrollments.length && <li className="p-4 text-center text-sm text-slate-400">No online course or batch enrollments</li>}
         </ul>
         <div className="mt-3 flex flex-wrap gap-2 rounded-xl bg-slate-50 p-3">
-          <select className="input w-36" value={enroll.kind} onChange={(e) => setEnroll({ kind: e.target.value, refId: '' })}><option value="course">Online course</option><option value="batch">Live batch</option></select>
+          <select className="input w-44" value={enroll.kind} onChange={(e) => setEnroll({ kind: e.target.value, refId: '' })}>
+            <option value="classroom">Classroom course</option>
+            <option value="course">Online course</option>
+            <option value="batch">Live batch</option>
+          </select>
           <select className="input min-w-0 flex-1" value={enroll.refId} onChange={(e) => setEnroll({ ...enroll, refId: e.target.value })}>
             <option value="">Select...</option>
             {options.map((o) => <option key={o._id} value={o._id}>{o.title}</option>)}

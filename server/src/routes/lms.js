@@ -444,6 +444,7 @@ admin.get(
     if (!user) throw new HttpError(404, 'Student not found');
     const enrollments = await Enrollment.find({ user: user._id }).populate('course', 'title slug sections').populate('batch', 'title slug').sort({ createdAt: -1 }).lean();
     const orders = await Order.find({ user: user._id }).sort({ createdAt: -1 }).lean();
+    const admissions = await mongoose.model('Admission').find({ user: user._id }).select('courseTitle status enrollmentNo admissionDate feeTotal feePaid').sort({ createdAt: -1 }).lean();
     res.json({
       user,
       enrollments: enrollments.map((e) => ({
@@ -451,6 +452,7 @@ admin.get(
         course: e.course && { _id: e.course._id, title: e.course.title, slug: e.course.slug, lessonsCount: courseStats(e.course).lessonsCount },
       })),
       orders,
+      admissions,
     });
   })
 );

@@ -13,6 +13,7 @@ import { Loader } from '../components/ui';
 import { Logo } from '../components/Layout';
 import { ImageField } from './Fields';
 import { LmsOverview } from './LmsAdmin';
+import ConvertEnquiry from './ConvertEnquiry';
 
 const MENU = [
   { to: '/admin', label: 'Dashboard', icon: FaTachometerAlt, end: true },
@@ -173,6 +174,7 @@ export function Dashboard() {
 /* ---------------- Enquiries ---------------- */
 export function Enquiries() {
   const [status, setStatus] = useState('');
+  const [converting, setConverting] = useState(null);
   const { data, loading, reload } = useApi(`/enquiries${status ? `?status=${status}` : ''}`, []);
 
   const update = async (id, patch) => {
@@ -232,7 +234,12 @@ export function Enquiries() {
                     </div>
                     {e.message && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{e.message}</p>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {e.admission ? (
+                      <Link to="/admin/admissions" className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">✓ Admission created</Link>
+                    ) : (
+                      <button onClick={() => setConverting(e)} className="btn btn-primary btn-sm"><FaUserGraduate /> Convert to admission</button>
+                    )}
                     <select className="input py-1.5" value={e.status} onChange={(ev) => update(e._id, { status: ev.target.value })}>
                       {Object.keys(STATUS_STYLE).map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
@@ -246,6 +253,7 @@ export function Enquiries() {
           })}
         </div>
       ) : <p className="card py-16 text-center text-slate-400">No enquiries found.</p>}
+      {converting && <ConvertEnquiry enquiry={converting} onClose={() => setConverting(null)} onDone={() => { setConverting(null); reload(); }} />}
     </div>
   );
 }

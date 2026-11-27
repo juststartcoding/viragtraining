@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { Admission, nextEnrollmentNo } from '../models/admission.js';
 import { TrainingCertificate, nextCertificateNo } from '../models/certificate.js';
 import { User } from '../models/lms.js';
-import { Course, Setting } from '../models/index.js';
+import { Course, Setting, Enquiry } from '../models/index.js';
 import { protect } from '../middleware/auth.js';
 import { protectStudent } from './lms.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
@@ -102,32 +102,61 @@ admin.get(
   })
 );
 
+/**
+ * Creates an admission for an existing student (userId) or a new/known email (newStudent).
+ * Returns { admission, account } – account holds the generated login for new students.
+ */
+async function createAdmission(b, source = 'admin') {
+  const course = await Course.findById(oid(b.courseId)).lean();
+  if (!course) throw new HttpError(404, 'Select a classroom course');
+  let user;
+  let account = null;
+  if (oid(b.userId)) {
+    user = await User.findById(b.userId);
+    if (!user) throw new HttpError(404, 'Student not found');
+  } else {
+    const email = s(b.newStudent?.email, 150).toLowerCase();
+    if (!EMAIL_RX.test(email)) throw new HttpError(400, 'Valid email is required (used as the student login)');
+    user = await User.findOne({ email });
+    if (!user) {
+      const password = b.newStudent?.password?.length >= 6 ? String(b.newStudent.password) : crypto.randomBytes(6).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
+      user = await User.create({ name: s(b.newStudent?.name, 100) || email, email, phone: s(b.newStudent?.phone, 20), password });
+      account = { name: user.name, email, phone: user.phone, password };
+    }
+  }
+  if (await Admission.exists({ user: user._id, course: course._id, status: { $in: OPEN } })) throw new HttpError(409, `${user.name} already has an open admission for ${course.title}`);
+  const a = new Admission({ user: user._id, course: course._id, courseTitle: course.title, source, status: b.status === 'pending' ? 'pending' : 'confirmed', ...applicationFields(b) });
+  await applyAdminFields(a, b);
+  await a.save();
+  return { admission: a, account };
+}
+
 admin.post(
   '/admissions',
   asyncHandler(async (req, res) => {
+    res.status(201).json(await createAdmission(req.body || {}));
+  })
+);
+
+/** Enquiry → admission: creates/links the student account, marks the enquiry as converted */
+admin.post(
+  '/enquiries/:id/convert',
+  asyncHandler(async (req, res) => {
+    const enquiry = await Enquiry.findById(oid(req.params.id));
+    if (!enquiry) throw new HttpError(404, 'Enquiry not found');
     const b = req.body || {};
-    const course = await Course.findById(oid(b.courseId)).lean();
-    if (!course) throw new HttpError(404, 'Course not found');
-    let user;
-    let account = null;
-    if (oid(b.userId)) {
-      user = await User.findById(b.userId);
-      if (!user) throw new HttpError(404, 'Student not found');
-    } else {
-      const email = s(b.newStudent?.email, 150).toLowerCase();
-      if (!EMAIL_RX.test(email)) throw new HttpError(400, 'Valid email is required (used as the student login)');
-      user = await User.findOne({ email });
-      if (!user) {
-        const password = b.newStudent?.password?.length >= 6 ? String(b.newStudent.password) : crypto.randomBytes(6).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
-        user = await User.create({ name: s(b.newStudent?.name, 100) || email, email, phone: s(b.newStudent?.phone, 20), password });
-        account = { name: user.name, email, phone: user.phone, password };
-      }
-    }
-    if (await Admission.exists({ user: user._id, course: course._id, status: { $in: OPEN } })) throw new HttpError(409, `${user.name} already has an open admission for this course`);
-    const a = new Admission({ user: user._id, course: course._id, courseTitle: course.title, source: 'admin', status: b.status === 'pending' ? 'pending' : 'confirmed', ...applicationFields(b) });
-    await applyAdminFields(a, b);
-    await a.save();
-    res.status(201).json({ admission: a, account });
+    const result = await createAdmission(
+      {
+        ...b,
+        newStudent: { name: b.name || enquiry.name, email: b.email || enquiry.email, phone: b.phone || enquiry.phone, password: b.password },
+        message: b.message ?? enquiry.message,
+      },
+      'enquiry'
+    );
+    enquiry.status = 'converted';
+    enquiry.admission = result.admission._id;
+    await enquiry.save();
+    res.status(201).json(result);
   })
 );
 

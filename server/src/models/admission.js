@@ -11,7 +11,7 @@ const admissionSchema = new Schema(
     course: { type: Schema.Types.ObjectId, ref: 'Course', required: true, index: true },
     courseTitle: str(200), // snapshot, kept even if the course is renamed/deleted
     status: { type: String, enum: ['pending', 'confirmed', 'completed', 'cancelled'], default: 'pending', index: true },
-    source: { type: String, enum: ['website', 'admin'], default: 'website' },
+    source: { type: String, enum: ['website', 'admin', 'enquiry'], default: 'website' },
 
     // filled by the student when applying
     preferredBatch: str(60),
