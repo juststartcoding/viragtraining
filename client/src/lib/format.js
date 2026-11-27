@@ -1,5 +1,8 @@
 export const inr = (n) => (Number(n) > 0 ? `₹${Number(n).toLocaleString('en-IN')}` : 'Free');
 
+/** Plain amount for fees/payments: 0 shows as ₹0 (not "Free") */
+export const rupees = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
+
 export const discount = (price, mrp) => (mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0);
 
 export const fmtDate = (d, opts = {}) =>

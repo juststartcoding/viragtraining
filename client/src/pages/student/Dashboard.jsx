@@ -10,6 +10,7 @@ import { api, useApi, assetUrl, errMsg } from '../../lib/api';
 import { fmtDateTime, fmtDate, inr, googleCalendarUrl } from '../../lib/format';
 import { Seo, Loader, FitImage } from '../../components/ui';
 import MyCertificates from './MyCertificates';
+import MyAdmissions from './MyAdmissions';
 
 const TABS = [
   { id: 'courses', label: 'My Courses', icon: FaBookOpen },
@@ -260,7 +261,12 @@ export default function StudentDashboard() {
         </div>
         {loading || !data ? <Loader /> : (
           <>
-            {tab === 'courses' && <Courses items={data.courses} />}
+            {tab === 'courses' && (
+              <>
+                <MyAdmissions />
+                <Courses items={data.courses} />
+              </>
+            )}
             {tab === 'classes' && <Classes data={data} />}
             {tab === 'webinars' && <Webinars items={data.webinars} />}
             {tab === 'orders' && <Orders items={data.orders} />}

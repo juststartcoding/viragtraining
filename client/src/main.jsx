@@ -36,6 +36,7 @@ const Orders = lazy(() => lms().then((m) => ({ default: m.Orders })));
 const CoursePlayer = lazy(() => import('./pages/student/CoursePlayer'));
 const Verify = lazy(() => import('./pages/Verify'));
 const CertificatesAdmin = lazy(() => import('./admin/CertificatesAdmin'));
+const AdmissionsAdmin = lazy(() => import('./admin/AdmissionsAdmin'));
 const CertificateDesigner = lazy(() => import('./admin/CertificateDesigner'));
 const Certificate = lazy(() => import('./pages/student/Certificate'));
 
@@ -86,6 +87,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="students" element={<Students />} />
               <Route path="orders" element={<Orders />} />
               <Route path="certificates" element={<CertificatesAdmin />} />
+              <Route path="admissions" element={<AdmissionsAdmin />} />
               <Route path="certificate-templates" element={<CertificateDesigner />} />
             </Route>
           </Routes>

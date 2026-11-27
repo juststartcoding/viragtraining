@@ -407,7 +407,8 @@ admin.get(
       LiveSession.find({ startsAt: { $gte: new Date(Date.now() - 2 * 3600000) } }).sort({ startsAt: 1 }).limit(5).populate('batch', 'title').lean(),
     ]);
     for (const w of upcomingWebinars) w.registrations = await WebinarRegistration.countDocuments({ webinar: w._id });
-    res.json({ students, enrollments, pendingOrders, revenue: revenueAgg[0]?.total || 0, upcomingWebinars, upcomingClasses });
+    const pendingAdmissions = await mongoose.model('Admission').countDocuments({ status: 'pending' }).catch(() => 0);
+    res.json({ students, enrollments, pendingOrders, pendingAdmissions, revenue: revenueAgg[0]?.total || 0, upcomingWebinars, upcomingClasses });
   })
 );
 

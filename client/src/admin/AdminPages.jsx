@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   FaTachometerAlt, FaGraduationCap, FaLaptopCode, FaCogs, FaBriefcase, FaComments, FaInbox, FaSlidersH,
   FaUserShield, FaSignOutAlt, FaExternalLinkAlt, FaBars, FaTrash, FaPlus, FaPhoneAlt, FaWhatsapp,
-  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush,
+  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate,
 } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -18,6 +18,7 @@ const MENU = [
   { to: '/admin', label: 'Dashboard', icon: FaTachometerAlt, end: true },
   { to: '/admin/enquiries', label: 'Enquiries', icon: FaInbox },
   { heading: 'LMS & Sales' },
+  { to: '/admin/admissions', label: 'Admissions', icon: FaUserGraduate },
   { to: '/admin/r/onlineCourses', label: 'Online Courses', icon: FaPlayCircle },
   { to: '/admin/r/batches', label: 'Live Batches', icon: FaVideo },
   { to: '/admin/r/webinars', label: 'Webinars', icon: FaChalkboard },

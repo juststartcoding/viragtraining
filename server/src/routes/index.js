@@ -8,6 +8,7 @@ import authRoutes from './auth.js';
 import uploadRoutes from './upload.js';
 import lmsRoutes from './lms.js';
 import certificateRoutes from './certificates.js';
+import admissionRoutes from './admissions.js';
 import { clearSeoCache } from '../seo.js';
 
 const router = Router();
@@ -21,6 +22,9 @@ router.use('/', lmsRoutes);
 
 /* ---- Training certificates: designer, issue/release, student download, public verify ---- */
 router.use('/', certificateRoutes);
+
+/* ---- Classroom course admissions ---- */
+router.use('/', admissionRoutes);
 
 /* ---- Content resources (add a new model + one line here to add a new section) ---- */
 // Course fees are only sent to the public when Admin → Site Settings → "Show course fees" is on

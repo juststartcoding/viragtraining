@@ -34,6 +34,7 @@ export function LmsOverview() {
   if (!data) return null;
   const cards = [
     ['Revenue (paid orders)', inr(data.revenue).replace('Free', '₹0'), FaRupeeSign, '/admin/orders', 'from-emerald-500 to-teal-700'],
+    ['Pending admissions', data.pendingAdmissions ?? 0, FaUserPlus, '/admin/admissions', 'from-rose-500 to-pink-700'],
     ['Pending payments', data.pendingOrders, FaClipboardList, '/admin/orders', 'from-amber-500 to-orange-600'],
     ['Students', data.students, FaUsers, '/admin/students', 'from-brand-500 to-brand-800'],
     ['Active enrollments', data.enrollments, FaCheckCircle, '/admin/students', 'from-indigo-500 to-purple-700'],
@@ -41,7 +42,7 @@ export function LmsOverview() {
   return (
     <div className="mb-8">
       <h2 className="mb-4 text-lg">LMS & Sales</h2>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {cards.map(([l, v, I, to, g]) => (
           <Link key={l} to={to} className={`flex items-center gap-4 rounded-2xl bg-gradient-to-br ${g} p-5 text-white shadow-lg transition hover:-translate-y-0.5`}>
             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-xl"><I /></span>

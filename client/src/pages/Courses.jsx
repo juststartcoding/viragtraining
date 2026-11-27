@@ -5,6 +5,7 @@ import { useApi, assetUrl } from '../lib/api';
 import { Seo, PageHeader, SkeletonGrid, Empty, FilterTabs, Loader } from '../components/ui';
 import { CourseCard } from '../components/Cards';
 import EnquiryForm from '../components/EnquiryForm';
+import AdmissionBox from '../components/AdmissionBox';
 import NotFound from './NotFound';
 
 export function Courses() {
@@ -106,6 +107,7 @@ export function CourseDetail() {
             )}
           </div>
           <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+            <AdmissionBox course={c} />
             {c.highlights?.length > 0 && (
               <div className="card p-6">
                 <h3 className="mb-4 text-lg">Course highlights</h3>
