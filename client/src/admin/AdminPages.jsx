@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   FaTachometerAlt, FaGraduationCap, FaLaptopCode, FaCogs, FaBriefcase, FaComments, FaInbox, FaSlidersH,
   FaUserShield, FaSignOutAlt, FaExternalLinkAlt, FaBars, FaTrash, FaPlus, FaPhoneAlt, FaWhatsapp,
-  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate,
+  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate, FaLayerGroup, FaClipboardCheck, FaRupeeSign, FaCalendarCheck,
 } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -14,12 +14,17 @@ import { Logo } from '../components/Layout';
 import { ImageField } from './Fields';
 import { LmsOverview } from './LmsAdmin';
 import ConvertEnquiry from './ConvertEnquiry';
+import CoachingOverview from './coaching/CoachingOverview';
 
 const MENU = [
   { to: '/admin', label: 'Dashboard', icon: FaTachometerAlt, end: true },
   { to: '/admin/enquiries', label: 'Enquiries', icon: FaInbox },
-  { heading: 'LMS & Sales' },
+  { heading: 'Coaching' },
   { to: '/admin/admissions', label: 'Admissions', icon: FaUserGraduate },
+  { to: '/admin/class-batches', label: 'Batches', icon: FaLayerGroup },
+  { to: '/admin/attendance', label: 'Attendance', icon: FaClipboardCheck },
+  { to: '/admin/fees', label: 'Fees', icon: FaRupeeSign },
+  { heading: 'LMS & Sales' },
   { to: '/admin/r/onlineCourses', label: 'Online Courses', icon: FaPlayCircle },
   { to: '/admin/r/batches', label: 'Live Batches', icon: FaVideo },
   { to: '/admin/r/webinars', label: 'Webinars', icon: FaChalkboard },
@@ -138,6 +143,7 @@ export function Dashboard() {
   return (
     <div>
       <h1 className="mb-6 text-2xl">Dashboard</h1>
+      <CoachingOverview />
       <LmsOverview />
       <h2 className="mb-4 text-lg">Website content</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -173,9 +179,10 @@ export function Dashboard() {
 
 /* ---------------- Enquiries ---------------- */
 export function Enquiries() {
-  const [status, setStatus] = useState('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(params.get('followup') === 'due' ? 'followup' : '');
   const [converting, setConverting] = useState(null);
-  const { data, loading, reload } = useApi(`/enquiries${status ? `?status=${status}` : ''}`, []);
+  const { data, loading, reload } = useApi(status === 'followup' ? '/enquiries?followup=due' : `/enquiries${status ? `?status=${status}` : ''}`, []);
 
   const update = async (id, patch) => {
     try {
@@ -208,6 +215,7 @@ export function Enquiries() {
         <div className="flex gap-3">
           <select className="input w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
+            <option value="followup">📞 Follow-ups due</option>
             {Object.keys(STATUS_STYLE).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <button onClick={exportCsv} className="btn btn-outline" disabled={!data.length}>Export CSV</button>
@@ -245,6 +253,15 @@ export function Enquiries() {
                     </select>
                     <button onClick={() => remove(e._id)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label="Delete"><FaTrash /></button>
                   </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className={`font-semibold ${e.followUpAt && new Date(e.followUpAt) <= new Date() && ['new', 'contacted'].includes(e.status) ? 'text-red-600' : 'text-slate-500'}`}>Next follow-up</span>
+                  <input type="date" className="input w-40 py-1 text-xs" value={e.followUpAt ? new Date(e.followUpAt).toISOString().slice(0, 10) : ''}
+                    onChange={(ev) => update(e._id, { followUpAt: ev.target.value ? `${ev.target.value}T10:00:00+05:30` : null, ...(e.status === 'new' ? { status: 'contacted' } : {}) })} />
+                  {[1, 3, 7].map((n) => (
+                    <button key={n} type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + n); update(e._id, { followUpAt: `${d.toISOString().slice(0, 10)}T10:00:00+05:30`, ...(e.status === 'new' ? { status: 'contacted' } : {}) }); }} className="rounded-md bg-slate-100 px-2 py-1 font-semibold text-slate-600 hover:bg-slate-200">+{n}d</button>
+                  ))}
+                  {e.followUpAt && <button type="button" onClick={() => update(e._id, { followUpAt: null })} className="text-slate-400 hover:text-red-500">clear</button>}
                 </div>
                 <input className="input mt-3 text-xs" placeholder="Internal notes (press Enter to save)" defaultValue={e.notes}
                   onKeyDown={(ev) => ev.key === 'Enter' && update(e._id, { notes: ev.currentTarget.value }).then(() => toast.success('Note saved'))} />

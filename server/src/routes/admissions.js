@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { Admission, nextEnrollmentNo } from '../models/admission.js';
+import { ClassBatch, FeePayment, nextReceiptNo } from '../models/coaching.js';
 import { TrainingCertificate, nextCertificateNo } from '../models/certificate.js';
 import { User } from '../models/lms.js';
 import { Course, Setting, Enquiry } from '../models/index.js';
@@ -128,6 +129,10 @@ async function createAdmission(b, source = 'admin') {
   const a = new Admission({ user: user._id, course: course._id, courseTitle: course.title, source, status: b.status === 'pending' ? 'pending' : 'confirmed', ...applicationFields(b) });
   await applyAdminFields(a, b);
   await a.save();
+  // money taken at the time of admission becomes a proper receipt
+  if (a.feePaid > 0) {
+    await FeePayment.create({ admission: a._id, user: user._id, receiptNo: await nextReceiptNo(await prefix()), amount: a.feePaid, mode: 'Cash', date: a.admissionDate || new Date(), note: 'Paid at admission' });
+  }
   return { admission: a, account };
 }
 
@@ -162,9 +167,29 @@ admin.post(
 
 async function applyAdminFields(a, b) {
   for (const k of ['batchName', 'mode', 'preferredBatch']) if (b[k] !== undefined) a[k] = s(b[k], 120);
+  if (b.batch !== undefined) {
+    if (!b.batch) a.batch = null;
+    else {
+      const batch = await ClassBatch.findById(oid(b.batch)).lean();
+      if (!batch) throw new HttpError(404, 'Batch not found');
+      if (String(batch.course) !== String(a.course)) throw new HttpError(400, 'This batch belongs to a different course');
+      a.batch = batch._id;
+      a.batchName = batch.name;
+      if (!a.startDate && batch.startDate) a.startDate = batch.startDate;
+      if (!a.endDate && batch.endDate) a.endDate = batch.endDate;
+    }
+  }
+  if (b.discount !== undefined) a.discount = money(b.discount);
+  if (Array.isArray(b.installments))
+    a.installments = b.installments
+      .map((i) => ({ dueDate: toDate(i.dueDate), amount: money(i.amount), note: s(i.note, 100) }))
+      .filter((i) => i.dueDate && i.amount > 0)
+      .slice(0, 36);
   if (b.notes !== undefined) a.notes = s(b.notes, 2000);
   for (const k of ['admissionDate', 'startDate', 'endDate']) if (b[k] !== undefined) a[k] = toDate(b[k]);
-  for (const k of ['feeTotal', 'feePaid']) if (b[k] !== undefined) a[k] = money(b[k]);
+  if (b.feeTotal !== undefined) a.feeTotal = money(b.feeTotal);
+  // "fees paid" is the sum of receipts once any payment is recorded; before that it can be typed in
+  if (b.feePaid !== undefined && !(a._id && (await FeePayment.exists({ admission: a._id })))) a.feePaid = money(b.feePaid);
   if (b.enrollmentNo !== undefined) {
     const no = s(b.enrollmentNo, 60);
     if (no && no !== a.enrollmentNo && (await Admission.exists({ enrollmentNo: no, _id: { $ne: a._id } }))) throw new HttpError(409, `Enrollment no. ${no} is already used`);

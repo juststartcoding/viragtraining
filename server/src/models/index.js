@@ -93,6 +93,7 @@ const enquirySchema = new Schema(
     status: { type: String, enum: ['new', 'contacted', 'converted', 'closed'], default: 'new', index: true },
     notes: str,
     admission: { type: Schema.Types.ObjectId, ref: 'Admission', default: null }, // set when converted
+    followUpAt: { type: Date, default: null, index: true }, // next call-back date
   },
   { timestamps: true }
 );

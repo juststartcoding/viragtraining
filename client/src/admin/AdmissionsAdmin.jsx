@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { FaPlus, FaSearch, FaEdit, FaTrash, FaCheck, FaAward, FaWhatsapp, FaTimes, FaCopy, FaPhoneAlt } from 'react-icons/fa';
+import { FaPlus, FaSearch, FaEdit, FaTrash, FaCheck, FaAward, FaWhatsapp, FaTimes, FaCopy, FaPhoneAlt, FaRupeeSign } from 'react-icons/fa';
+import FeeDrawer from './coaching/FeeDrawer';
 import { api, useApi, errMsg } from '../lib/api';
 import { fmtDate, rupees } from '../lib/format';
 import { useSettings } from '../context/SettingsContext';
@@ -37,7 +38,8 @@ const L = ({ label, children, className = '' }) => (
   <label className={`block ${className}`}><span className="label">{label}</span>{children}</label>
 );
 
-function AdminFields({ f, set }) {
+function AdminFields({ f, set, courseId, fees = true }) {
+  const { data: batches } = useApi(courseId ? `/admin/class-batches?course=${courseId}` : null, []);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <L label="Status">
@@ -46,21 +48,26 @@ function AdminFields({ f, set }) {
         </select>
       </L>
       <L label="Enrollment no."><input className="input" placeholder="Auto on confirm" value={f.enrollmentNo} onChange={(e) => set({ enrollmentNo: e.target.value })} /></L>
-      <L label="Batch"><input className="input" placeholder="e.g. Evening 6–8 PM, Nov batch" value={f.batchName} onChange={(e) => set({ batchName: e.target.value })} /></L>
+      <L label="Batch">
+        <select className="input" value={f.batch || ''} onChange={(e) => set({ batch: e.target.value })}>
+          <option value="">{batches.length ? 'Not assigned yet' : 'No batch for this course – create one in Batches'}</option>
+          {batches.map((b) => <option key={b._id} value={b._id}>{b.name} ({b.status}{b.capacity ? `, ${b.students}/${b.capacity}` : ''})</option>)}
+        </select>
+      </L>
       <L label="Mode"><input className="input" placeholder="Classroom / Online" value={f.mode} onChange={(e) => set({ mode: e.target.value })} /></L>
       <L label="Admission date"><input type="date" className="input" value={f.admissionDate} onChange={(e) => set({ admissionDate: e.target.value })} /></L>
       <L label="Training start date"><input type="date" className="input" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></L>
       <L label="Training end date"><input type="date" className="input" value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} /></L>
       <div />
-      <L label="Total fees (₹)"><input type="number" min={0} className="input" value={f.feeTotal} onChange={(e) => set({ feeTotal: e.target.value })} /></L>
-      <L label="Fees paid (₹)"><input type="number" min={0} className="input" value={f.feePaid} onChange={(e) => set({ feePaid: e.target.value })} /></L>
+      {fees && <L label="Total fees (₹)"><input type="number" min={0} className="input" value={f.feeTotal} onChange={(e) => set({ feeTotal: e.target.value })} /></L>}
+      {fees && <L label="Fees paid now (₹)"><input type="number" min={0} className="input" value={f.feePaid} onChange={(e) => set({ feePaid: e.target.value })} /></L>}
       <L label="Internal notes (not shown to the student)" className="sm:col-span-2"><textarea className="input" rows={3} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></L>
     </div>
   );
 }
 
 const toForm = (a = {}) => ({
-  status: a.status || 'confirmed', enrollmentNo: a.enrollmentNo || '', batchName: a.batchName || '', mode: a.mode || '', notes: a.notes || '',
+  status: a.status || 'confirmed', enrollmentNo: a.enrollmentNo || '', batch: a.batch || '', mode: a.mode || '', notes: a.notes || '',
   admissionDate: day(a.admissionDate), startDate: day(a.startDate), endDate: day(a.endDate), feeTotal: a.feeTotal || 0, feePaid: a.feePaid || 0,
 });
 
@@ -71,7 +78,8 @@ function EditAdmission({ a, onClose, onSaved }) {
   const save = async () => {
     setBusy(true);
     try {
-      await api.put(`/admin/admissions/${a._id}`, f);
+      const { feeTotal, feePaid, ...rest } = f; // fees are managed in the Fees drawer
+      await api.put(`/admin/admissions/${a._id}`, rest);
       toast.success('Admission updated');
       onSaved();
     } catch (e) {
@@ -97,7 +105,8 @@ function EditAdmission({ a, onClose, onSaved }) {
         </dl>
         {a.message && <p className="mt-3 whitespace-pre-line text-slate-700">“{a.message}”</p>}
       </div>
-      <AdminFields f={f} set={set} />
+      <AdminFields f={f} set={set} courseId={a.course} fees={false} />
+      <p className="text-xs text-slate-500">Fees, instalments and receipts are managed with the <b>Fees</b> button in the list.</p>
     </Drawer>
   );
 }
@@ -180,7 +189,7 @@ function AddAdmission({ courses, onClose, onSaved }) {
           {courses.map((c) => <option key={c._id} value={c._id}>{c.title}</option>)}
         </select>
       </L>
-      <AdminFields f={f} set={set} />
+      <AdminFields f={f} set={set} courseId={courseId} />
     </Drawer>
   );
 }
@@ -194,6 +203,7 @@ export default function AdmissionsAdmin() {
   const { data, loading, reload } = useApi(`/admin/admissions${qs ? `?${qs}` : ''}`, { admissions: [], counts: {} });
   const { data: courses } = useApi('/courses/admin/all', []);
   const [editing, setEditing] = useState(null);
+  const [fee, setFee] = useState(null);
   const [adding, setAdding] = useState(false);
 
   const quick = async (a, patch, msg) => {
@@ -268,6 +278,7 @@ export default function AdmissionsAdmin() {
                         {a.status === 'pending' && <button onClick={() => quick(a, { status: 'confirmed' }, 'Admission confirmed')} className="btn btn-primary btn-sm"><FaCheck /> Confirm</button>}
                         {['confirmed', 'completed'].includes(a.status) && !a.certificate && <button onClick={() => issueCertificate(a)} className="btn btn-outline btn-sm" title="Create certificate"><FaAward /> Certificate</button>}
                         {a.user?.phone && <a href={wa(a.user.phone, `Hello ${a.user.name}, regarding your admission for ${a.courseTitle}`)} target="_blank" rel="noreferrer" className="rounded-lg p-2 text-green-600 hover:bg-green-50" aria-label="WhatsApp"><FaWhatsapp /></a>}
+                        {['confirmed', 'completed'].includes(a.status) && <button onClick={() => setFee(a._id)} className="btn btn-outline btn-sm" title="Fees & receipts"><FaRupeeSign /> Fees</button>}
                         <button onClick={() => setEditing(a)} className="rounded-lg p-2 text-brand-600 hover:bg-brand-50" title="Edit"><FaEdit /></button>
                         <button onClick={() => remove(a)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" title="Delete"><FaTrash /></button>
                       </div>
@@ -281,6 +292,7 @@ export default function AdmissionsAdmin() {
         )}
       </div>
 
+      {fee && <FeeDrawer admissionId={fee} onClose={() => setFee(null)} onChanged={reload} />}
       {editing && <EditAdmission a={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {adding && <AddAdmission courses={courses} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
     </div>

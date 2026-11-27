@@ -9,6 +9,7 @@ import uploadRoutes from './upload.js';
 import lmsRoutes from './lms.js';
 import certificateRoutes from './certificates.js';
 import admissionRoutes from './admissions.js';
+import coachingRoutes from './coaching.js';
 import { clearSeoCache } from '../seo.js';
 
 const router = Router();
@@ -25,6 +26,9 @@ router.use('/', certificateRoutes);
 
 /* ---- Classroom course admissions ---- */
 router.use('/', admissionRoutes);
+
+/* ---- Coaching: batches, attendance, fees ---- */
+router.use('/', coachingRoutes);
 
 /* ---- Content resources (add a new model + one line here to add a new section) ---- */
 // Course fees are only sent to the public when Admin → Site Settings → "Show course fees" is on
@@ -84,6 +88,12 @@ router.get(
   protect,
   asyncHandler(async (req, res) => {
     const q = typeof req.query.status === 'string' && req.query.status ? { status: req.query.status } : {};
+    if (req.query.followup === 'due') {
+      // follow-ups due today or earlier (India time), still open
+      const end = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())}T23:59:59+05:30`);
+      Object.assign(q, { followUpAt: { $ne: null, $lte: end }, status: { $in: ['new', 'contacted'] } });
+      return res.json(await Enquiry.find(q).sort({ followUpAt: 1 }).limit(500).lean());
+    }
     res.json(await Enquiry.find(q).sort({ createdAt: -1 }).limit(500).lean());
   })
 );
@@ -96,6 +106,10 @@ router.patch(
     if (!e) throw new HttpError(404, 'Not found');
     if (req.body?.status !== undefined) e.status = String(req.body.status);
     if (req.body?.notes !== undefined) e.notes = String(req.body.notes);
+    if (req.body?.followUpAt !== undefined) {
+      const d = req.body.followUpAt ? new Date(req.body.followUpAt) : null;
+      e.followUpAt = d && !isNaN(d) ? d : null;
+    }
     await e.save();
     res.json(e);
   })

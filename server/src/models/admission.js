@@ -23,12 +23,15 @@ const admissionSchema = new Schema(
 
     // managed by admin
     enrollmentNo: { type: String, trim: true, default: '' },
+    batch: { type: Schema.Types.ObjectId, ref: 'ClassBatch', default: null, index: true },
     batchName: str(120),
     admissionDate: { type: Date, default: null },
     startDate: { type: Date, default: null },
     endDate: { type: Date, default: null },
     feeTotal: { type: Number, default: 0, min: 0 },
-    feePaid: { type: Number, default: 0, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    feePaid: { type: Number, default: 0, min: 0 }, // = sum of FeePayment amounts (kept in sync)
+    installments: { type: [{ dueDate: { type: Date, required: true }, amount: { type: Number, required: true, min: 0 }, note: { type: String, trim: true, default: '' } }], default: [] },
     notes: str(2000), // internal, never shown to the student
     certificate: { type: Schema.Types.ObjectId, ref: 'TrainingCertificate', default: null },
   },
