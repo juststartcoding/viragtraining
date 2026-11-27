@@ -34,6 +34,9 @@ const WebinarRegistrations = lazy(() => lms().then((m) => ({ default: m.WebinarR
 const Students = lazy(() => lms().then((m) => ({ default: m.Students })));
 const Orders = lazy(() => lms().then((m) => ({ default: m.Orders })));
 const CoursePlayer = lazy(() => import('./pages/student/CoursePlayer'));
+const Verify = lazy(() => import('./pages/Verify'));
+const CertificatesAdmin = lazy(() => import('./admin/CertificatesAdmin'));
+const CertificateDesigner = lazy(() => import('./admin/CertificateDesigner'));
 const Certificate = lazy(() => import('./pages/student/Certificate'));
 
 createRoot(document.getElementById('root')).render(
@@ -63,6 +66,8 @@ createRoot(document.getElementById('root')).render(
               <Route path="webinars" element={<Webinars />} />
               <Route path="webinars/:slug" element={<WebinarLanding />} />
               <Route path="dashboard" element={<StudentDashboard />} />
+              <Route path="verify" element={<Verify />} />
+              <Route path="verify/:code" element={<Verify />} />
               <Route path="*" element={<NotFound />} />
             </Route>
             <Route path="login" element={<StudentLogin />} />
@@ -80,6 +85,8 @@ createRoot(document.getElementById('root')).render(
               <Route path="webinars/:id" element={<WebinarRegistrations />} />
               <Route path="students" element={<Students />} />
               <Route path="orders" element={<Orders />} />
+              <Route path="certificates" element={<CertificatesAdmin />} />
+              <Route path="certificate-templates" element={<CertificateDesigner />} />
             </Route>
           </Routes>
           </Suspense>

@@ -7,6 +7,7 @@ import { asyncHandler, HttpError } from '../utils/helpers.js';
 import authRoutes from './auth.js';
 import uploadRoutes from './upload.js';
 import lmsRoutes from './lms.js';
+import certificateRoutes from './certificates.js';
 import { clearSeoCache } from '../seo.js';
 
 const router = Router();
@@ -17,6 +18,9 @@ router.use('/upload', uploadRoutes);
 
 /* ---- LMS: online courses, live batches, webinars, students, orders ---- */
 router.use('/', lmsRoutes);
+
+/* ---- Training certificates: designer, issue/release, student download, public verify ---- */
+router.use('/', certificateRoutes);
 
 /* ---- Content resources (add a new model + one line here to add a new section) ---- */
 // Course fees are only sent to the public when Admin → Site Settings → "Show course fees" is on

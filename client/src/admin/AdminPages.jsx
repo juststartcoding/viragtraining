@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   FaTachometerAlt, FaGraduationCap, FaLaptopCode, FaCogs, FaBriefcase, FaComments, FaInbox, FaSlidersH,
   FaUserShield, FaSignOutAlt, FaExternalLinkAlt, FaBars, FaTrash, FaPlus, FaPhoneAlt, FaWhatsapp,
-  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt,
+  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush,
 } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -23,6 +23,9 @@ const MENU = [
   { to: '/admin/r/webinars', label: 'Webinars', icon: FaChalkboard },
   { to: '/admin/students', label: 'Students', icon: FaUsers },
   { to: '/admin/orders', label: 'Orders', icon: FaReceipt },
+  { heading: 'Certificates' },
+  { to: '/admin/certificates', label: 'Training Certificates', icon: FaAward },
+  { to: '/admin/certificate-templates', label: 'Certificate Designer', icon: FaPaintBrush },
   { heading: 'Website' },
   { to: '/admin/r/courses', label: 'Courses', icon: FaGraduationCap },
   { to: '/admin/r/products', label: 'Software Products', icon: FaLaptopCode },
@@ -250,7 +253,7 @@ export function Enquiries() {
 const SETTING_GROUPS = [
   { title: 'General', fields: [['siteName', 'Site name'], ['tagline', 'Tagline'], ['logo', 'Logo (optional)', 'image']] },
   { title: 'Contact', fields: [['phone', 'Phone'], ['whatsapp', 'WhatsApp number (with country code, e.g. 919876543210)'], ['email', 'Email'], ['workingHours', 'Working hours'], ['address', 'Address', 'textarea'], ['paymentInstructions', 'Manual payment instructions (UPI ID / bank details – shown when Razorpay is not configured)', 'textarea'], ['mapEmbedUrl', 'Google Maps embed URL (https://www.google.com/maps/embed?...)']] },
-  { title: 'Courses', fields: [['showCourseFees', 'Show course fees on the website (when off, visitors see “Get fee details” and are asked to enquire)', 'checkbox']] },
+  { title: 'Courses', fields: [['showCourseFees', 'Show course fees on the website (when off, visitors see “Get fee details” and are asked to enquire)', 'checkbox'], ['certificatePrefix', 'Training certificate number prefix (e.g. VTS → VTS/2026/0001)']] },
   {
     title: 'SEO & Analytics',
     fields: [

@@ -9,10 +9,12 @@ import { useStudent } from '../../context/StudentContext';
 import { api, useApi, assetUrl, errMsg } from '../../lib/api';
 import { fmtDateTime, fmtDate, inr, googleCalendarUrl } from '../../lib/format';
 import { Seo, Loader, FitImage } from '../../components/ui';
+import MyCertificates from './MyCertificates';
 
 const TABS = [
   { id: 'courses', label: 'My Courses', icon: FaBookOpen },
   { id: 'classes', label: 'Live Classes', icon: FaVideo },
+  { id: 'certificates', label: 'Certificates', icon: FaCertificate },
   { id: 'webinars', label: 'Webinars', icon: FaChalkboard },
   { id: 'orders', label: 'Orders', icon: FaReceipt },
   { id: 'profile', label: 'Profile', icon: FaUserCog },
@@ -263,6 +265,7 @@ export default function StudentDashboard() {
             {tab === 'webinars' && <Webinars items={data.webinars} />}
             {tab === 'orders' && <Orders items={data.orders} />}
             {tab === 'profile' && <Profile />}
+            {tab === 'certificates' && <MyCertificates />}
           </>
         )}
       </div>

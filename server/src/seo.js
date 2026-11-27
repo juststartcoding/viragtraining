@@ -36,7 +36,7 @@ async function settings() {
   return cache.data;
 }
 
-const NOINDEX = /^\/(admin|dashboard|login|register|certificate)(\/|$)|^\/learn\/[^/]+\/watch\/?$/;
+const NOINDEX = /^\/(admin|dashboard|login|register|certificate)(\/|$)|^\/learn\/[^/]+\/watch\/?$|^\/verify\/[^/]+$/; // verify pages show a student's name
 
 const STATIC = {
   '/': { title: 'IT Training & Software Solutions', description: null },
@@ -49,6 +49,7 @@ const STATIC = {
   '/portfolio': { title: 'Portfolio', description: 'Software and websites delivered by our team.' },
   '/testimonials': { title: 'Testimonials', description: 'What our students and clients say about us.' },
   '/about': { title: 'About Us', description: null },
+  '/verify': { title: 'Verify Certificate', description: 'Check whether a training certificate is genuine.' },
   '/contact': { title: 'Contact Us', description: 'Contact us for course admissions and software requirements.' },
   '/login': { title: 'Student Login' },
   '/register': { title: 'Create Account' },
@@ -282,7 +283,7 @@ export async function renderPage(req, res, distDir) {
     }
   }
   const noindex = NOINDEX.test(pathname);
-  if (!page && noindex) page = { title: pathname.startsWith('/admin') ? 'Admin' : pathname.endsWith('/watch') ? 'Learn' : 'My Account' };
+  if (!page && noindex) page = { title: pathname.startsWith('/admin') ? 'Admin' : pathname.endsWith('/watch') ? 'Learn' : pathname.startsWith('/verify/') ? 'Verify Certificate' : 'My Account' };
   if (!page) {
     status = 404;
     page = { title: 'Page not found' };

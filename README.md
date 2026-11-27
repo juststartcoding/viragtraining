@@ -41,6 +41,15 @@ For reliable confirmation, also add a webhook in the Razorpay Dashboard: URL `ht
 - **Admin → Site Settings → SEO & Analytics:** Google Search Console and Bing verification codes, Google Analytics 4, Microsoft Clarity, Meta Pixel and a default share image. No code changes are needed.
 - After going live, verify the site in Google Search Console (HTML tag method) and submit `https://viragtrainingsolutions.com/sitemap.xml`.
 
+## Training certificates
+
+- **Admin → Certificate Designer:** drag text, logo/signature images, student photo, lines and a QR code onto an A4 page (landscape or portrait). Set font, size, colour and alignment for each item. Use a built-in frame or upload a background designed in Canva. You can keep several designs; one is the default.
+- Placeholders such as `{{studentName}}`, `{{courseName}}`, `{{admissionDate}}`, `{{startDate}}`, `{{endDate}}`, `{{issueDate}}`, `{{grade}}`, `{{certificateNo}}` and any custom extra field (`{{marks}}`) are filled in for each student. Text inside `[[ ]]` disappears when one of its values is empty.
+- **Admin → Training Certificates:** issue one certificate (existing or new student, with live preview) or **bulk issue** a whole batch by pasting `Name, Email, Phone, Father's name, Enrollment no., Grade` lines. Missing student accounts are created automatically and their logins can be downloaded as a CSV. Certificates stay as **draft** until released, and can be **revoked**.
+- Certificate numbers are automatic (`VTS/2026/0001`; the prefix is set in Site Settings) or can be typed manually.
+- **Students:** Dashboard → Certificates → download as PDF or image. PDFs are generated in the browser, so the server needs no extra software.
+- **Verification:** the QR code opens `/verify/<code>`. Anyone can also check a certificate number at `/verify`.
+
 ## Folder structure
 
 ```
