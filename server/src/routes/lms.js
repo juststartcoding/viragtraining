@@ -6,7 +6,8 @@ import { OnlineCourse, Batch, LiveSession, Webinar, WebinarRegistration, User, E
 import { protect } from '../middleware/auth.js';
 import { crudRouter } from '../utils/crudRouter.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
-import { startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled } from '../utils/payments.js';
+import { startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled, paymentConfig } from '../utils/payments.js';
+import { baseUrl } from '../seo.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -502,6 +503,9 @@ admin.patch(
     res.json(e);
   })
 );
+
+/* Payment gateway status for the admin Orders page */
+admin.get('/payment-config', (req, res) => res.json({ ...paymentConfig(), webhookUrl: `${baseUrl(req)}/api/checkout/webhook` }));
 
 /* Orders */
 admin.get(

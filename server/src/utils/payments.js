@@ -68,6 +68,35 @@ export async function fulfillOrder(order) {
  */
 export async function startCheckout({ kind, item, user = null, guest = {} }) {
   const price = Number(item.price) || 0;
+  const forClient = (orderId) => ({
+    razorpay: {
+      key: process.env.RAZORPAY_KEY_ID,
+      order_id: orderId,
+      amount: Math.round(price * 100),
+      currency: 'INR',
+      description: item.title,
+      prefill: { name: user?.name || guest.name || '', email: user?.email || guest.email || '', contact: user?.phone || guest.phone || '' },
+    },
+  });
+
+  // Same person clicking "Pay" again for the same thing → reuse their unfinished
+  // Razorpay order instead of piling up abandoned orders (Razorpay allows this).
+  if (price > 0 && razorpayEnabled()) {
+    const q = { kind, refId: item._id, status: 'created', gateway: 'razorpay', amount: price, razorpayOrderId: { $gt: '' }, createdAt: { $gte: new Date(Date.now() - 12 * 3600 * 1000) } };
+    if (user?._id) q.user = user._id;
+    else if (guest.email) q['guest.email'] = guest.email;
+    if (q.user || q['guest.email']) {
+      const open = await Order.findOne(q).sort({ createdAt: -1 });
+      if (open) {
+        if (!user?._id && guest.name) {
+          open.guest = guest; // keep the latest name/phone the guest typed
+          await open.save();
+        }
+        return forClient(open.razorpayOrderId);
+      }
+    }
+  }
+
   const order = await Order.create({
     user: user?._id || null,
     guest,
@@ -90,14 +119,15 @@ export async function startCheckout({ kind, item, user = null, guest = {} }) {
   const rz = await createRazorpayOrder(price, String(order._id));
   order.razorpayOrderId = rz.id;
   await order.save();
+  return forClient(rz.id);
+}
+
+/** What the admin panel shows about the payment setup (never the secrets) */
+export function paymentConfig() {
+  const id = process.env.RAZORPAY_KEY_ID || '';
   return {
-    razorpay: {
-      key: process.env.RAZORPAY_KEY_ID,
-      order_id: rz.id,
-      amount: rz.amount,
-      currency: 'INR',
-      description: item.title,
-      prefill: { name: user?.name || guest.name || '', email: user?.email || guest.email || '', contact: user?.phone || guest.phone || '' },
-    },
+    enabled: razorpayEnabled(),
+    mode: !razorpayEnabled() ? 'off' : id.startsWith('rzp_live_') ? 'live' : id.startsWith('rzp_test_') ? 'test' : 'unknown',
+    webhook: !!process.env.RAZORPAY_WEBHOOK_SECRET,
   };
 }

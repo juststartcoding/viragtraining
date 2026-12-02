@@ -558,6 +558,30 @@ export function Students() {
   );
 }
 
+/* ======================= Payment gateway status ======================= */
+function PaymentStatus() {
+  const { data } = useApi('/admin/payment-config');
+  if (!data) return null;
+  const tone = data.mode === 'live' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : data.mode === 'test' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-50 text-slate-700';
+  return (
+    <div className={`mb-5 rounded-2xl border p-4 text-sm ${tone}`}>
+      {data.mode === 'off' ? (
+        <>
+          <b>Online payments are OFF.</b> Students see your manual payment instructions and orders wait here for approval.
+          Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> to <code>server/.env</code> and restart the app to accept UPI, cards and net banking (see <code>deploy/CYBERPANEL.md</code>).
+        </>
+      ) : (
+        <>
+          <b>Razorpay is ON – {data.mode === 'live' ? 'LIVE mode (real payments)' : data.mode === 'test' ? 'TEST mode (no real money – use Razorpay test cards/UPI)' : 'key format not recognised'}.</b>{' '}
+          Paid live batches, online courses and webinars open the Razorpay checkout, and access is given automatically after payment.
+          {!data.webhook && <div className="mt-1">Recommended: add a webhook in Razorpay → Settings → Webhooks with URL <code className="select-all">{data.webhookUrl}</code> (events <i>payment.captured</i>, <i>order.paid</i>) and put its secret in <code>RAZORPAY_WEBHOOK_SECRET</code>.</div>}
+          {data.webhook && <div className="mt-1">Webhook configured ✓ – payments are confirmed even if the student closes the browser.</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
 /* ======================= Orders ======================= */
 const ORDER_STYLE = { paid: 'bg-emerald-50 text-emerald-700', pending: 'bg-amber-50 text-amber-700', created: 'bg-slate-100 text-slate-500', failed: 'bg-red-50 text-red-600', cancelled: 'bg-slate-100 text-slate-400' };
 
@@ -586,7 +610,7 @@ export function Orders() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div><h1 className="text-2xl">Orders & Payments</h1><p className="text-sm text-slate-500">Approve manual (UPI/bank) payments here to give access instantly.</p></div>
+        <div><h1 className="text-2xl">Orders & Payments</h1><p className="text-sm text-slate-500">Online (Razorpay) payments are confirmed automatically. Approve manual UPI/bank payments here.</p></div>
         <div className="flex gap-2">
           <select className="input w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All orders</option>
@@ -595,6 +619,7 @@ export function Orders() {
           <button onClick={() => downloadCsv('orders', [[(o) => fmtDateTime(o.createdAt), 'Date'], ['title', 'Item'], ['kind', 'Type'], ['amount', 'Amount'], ['status', 'Status'], ['gateway', 'Gateway'], [(o) => buyer(o).name, 'Buyer'], [(o) => buyer(o).email, 'Email'], [(o) => buyer(o).phone, 'Phone'], ['razorpayPaymentId', 'Payment ID'], ['notes', 'Notes']], data)} className="btn btn-outline">CSV</button>
         </div>
       </div>
+      <PaymentStatus />
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-14" /> : (
           <table className="w-full text-left text-sm">
@@ -608,7 +633,7 @@ export function Orders() {
                     <td className="px-4 py-3"><div className="font-semibold text-slate-900">{o.title}</div><div className="text-xs capitalize text-slate-500">{o.kind} · {o.gateway}</div></td>
                     <td className="px-4 py-3 text-slate-600"><div>{b.name}</div><div className="text-xs">{b.email} {b.phone && `· ${b.phone}`}</div></td>
                     <td className="px-4 py-3 font-semibold">{inr(o.amount)}</td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ORDER_STYLE[o.status]}`}>{o.status}</span>{o.notes && <div className="mt-1 text-xs text-slate-400">{o.notes}</div>}</td>
+                    <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ORDER_STYLE[o.status]}`}>{o.status === 'created' && o.gateway === 'razorpay' ? 'not completed' : o.status}</span>{o.razorpayPaymentId && <div className="mt-1 font-mono text-[11px] text-slate-400">{o.razorpayPaymentId}</div>}{o.notes && <div className="mt-1 text-xs text-slate-400">{o.notes}</div>}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         {['pending', 'created'].includes(o.status) && <button onClick={() => approve(o)} className="btn btn-primary btn-sm"><FaCheck /> Approve</button>}
