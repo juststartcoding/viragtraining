@@ -42,6 +42,7 @@ const BatchesAdmin = lazy(() => coaching().then((m) => ({ default: m.BatchesAdmi
 const BatchDetail = lazy(() => coaching().then((m) => ({ default: m.BatchDetail })));
 const AttendanceAdmin = lazy(() => import('./admin/coaching/AttendanceAdmin'));
 const FeesAdmin = lazy(() => import('./admin/coaching/FeesAdmin'));
+const PaymentGateway = lazy(() => import('./admin/PaymentGateway'));
 const CertificateDesigner = lazy(() => import('./admin/CertificateDesigner'));
 const Certificate = lazy(() => import('./pages/student/Certificate'));
 
@@ -97,6 +98,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="class-batches/:id" element={<BatchDetail />} />
               <Route path="attendance" element={<AttendanceAdmin />} />
               <Route path="fees" element={<FeesAdmin />} />
+              <Route path="payment-gateway" element={<PaymentGateway />} />
               <Route path="certificate-templates" element={<CertificateDesigner />} />
             </Route>
           </Routes>

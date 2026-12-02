@@ -1,19 +1,67 @@
 import crypto from 'crypto';
 import { Enrollment, Order, WebinarRegistration } from '../models/lms.js';
+import { PaymentSettings } from '../models/paymentSettings.js';
 import { HttpError } from './helpers.js';
+import { open } from './secretBox.js';
 
-export const razorpayEnabled = () => !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+/* ------------------------------------------------------------------
+ * Razorpay credentials: Admin → Payment Gateway (stored encrypted in the
+ * database) takes priority; if nothing is saved there, server/.env is used.
+ * Kept in memory and refreshed whenever the admin saves.
+ * ------------------------------------------------------------------ */
+let saved = null; // { enabled, keyId, keySecret, webhookSecret, unreadable }
+
+export async function loadPaymentSettings() {
+  const d = await PaymentSettings.findById('razorpay').lean();
+  if (!d || !d.keyId) {
+    saved = null;
+    return;
+  }
+  const keySecret = open(d.keySecretEnc);
+  saved = {
+    enabled: d.enabled !== false,
+    keyId: d.keyId,
+    keySecret,
+    webhookSecret: open(d.webhookSecretEnc),
+    unreadable: !!d.keySecretEnc && !keySecret, // server secret changed → re-enter in admin
+  };
+}
+
+export const credentials = () =>
+  saved
+    ? { ...saved, source: 'admin' }
+    : { enabled: true, keyId: process.env.RAZORPAY_KEY_ID || '', keySecret: process.env.RAZORPAY_KEY_SECRET || '', webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '', source: process.env.RAZORPAY_KEY_ID ? 'env' : 'none' };
+
+export const razorpayEnabled = () => {
+  const c = credentials();
+  return !!(c.enabled && c.keyId && c.keySecret);
+};
+
+const basicAuth = (keyId, keySecret) => `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
 
 async function createRazorpayOrder(amountInr, receipt) {
-  const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString('base64');
+  const c = credentials();
   const r = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+    headers: { 'Content-Type': 'application/json', Authorization: basicAuth(c.keyId, c.keySecret) },
     body: JSON.stringify({ amount: Math.round(amountInr * 100), currency: 'INR', receipt }),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new HttpError(502, data?.error?.description || 'Payment gateway error');
   return data;
+}
+
+/** Checks keys against Razorpay without charging anything */
+export async function testRazorpayKeys(keyId, keySecret) {
+  if (!keyId || !keySecret) return { ok: false, message: 'Key ID and Key Secret are required' };
+  try {
+    const r = await fetch('https://api.razorpay.com/v1/orders?count=1', { headers: { Authorization: basicAuth(keyId, keySecret) } });
+    if (r.ok) return { ok: true, message: `Connected to Razorpay (${keyId.startsWith('rzp_live_') ? 'LIVE' : 'TEST'} mode)` };
+    const data = await r.json().catch(() => ({}));
+    return { ok: false, message: r.status === 401 ? 'Razorpay rejected these keys – check Key ID and Key Secret' : data?.error?.description || `Razorpay error (${r.status})` };
+  } catch (e) {
+    return { ok: false, message: `Could not reach Razorpay: ${e.message}` };
+  }
 }
 
 const safeEqual = (a, b) => {
@@ -22,14 +70,17 @@ const safeEqual = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-export const verifyCheckoutSignature = (orderId, paymentId, signature) =>
-  razorpayEnabled() &&
-  safeEqual(crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex'), signature);
+// Signatures are checked whenever a secret exists, even if online payments were
+// just switched off – a customer who already paid must still get access.
+export const verifyCheckoutSignature = (orderId, paymentId, signature) => {
+  const secret = credentials().keySecret;
+  return !!secret && !!orderId && !!paymentId && safeEqual(crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex'), signature);
+};
 
-export const verifyWebhookSignature = (rawBody, signature) =>
-  !!process.env.RAZORPAY_WEBHOOK_SECRET &&
-  !!rawBody &&
-  safeEqual(crypto.createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET).update(rawBody).digest('hex'), signature);
+export const verifyWebhookSignature = (rawBody, signature) => {
+  const secret = credentials().webhookSecret;
+  return !!secret && !!rawBody && safeEqual(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'), signature);
+};
 
 /** Grants access for a paid order. Idempotent: safe to call from verify + webhook + admin approve. */
 export async function fulfillOrder(order) {
@@ -70,7 +121,7 @@ export async function startCheckout({ kind, item, user = null, guest = {} }) {
   const price = Number(item.price) || 0;
   const forClient = (orderId) => ({
     razorpay: {
-      key: process.env.RAZORPAY_KEY_ID,
+      key: credentials().keyId,
       order_id: orderId,
       amount: Math.round(price * 100),
       currency: 'INR',
@@ -124,10 +175,13 @@ export async function startCheckout({ kind, item, user = null, guest = {} }) {
 
 /** What the admin panel shows about the payment setup (never the secrets) */
 export function paymentConfig() {
-  const id = process.env.RAZORPAY_KEY_ID || '';
+  const c = credentials();
   return {
     enabled: razorpayEnabled(),
-    mode: !razorpayEnabled() ? 'off' : id.startsWith('rzp_live_') ? 'live' : id.startsWith('rzp_test_') ? 'test' : 'unknown',
-    webhook: !!process.env.RAZORPAY_WEBHOOK_SECRET,
+    mode: !razorpayEnabled() ? 'off' : c.keyId.startsWith('rzp_live_') ? 'live' : c.keyId.startsWith('rzp_test_') ? 'test' : 'unknown',
+    webhook: !!c.webhookSecret,
+    source: c.source,
+    switchedOff: c.source === 'admin' && !c.enabled,
+    unreadable: !!c.unreadable,
   };
 }

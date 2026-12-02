@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   FaTachometerAlt, FaGraduationCap, FaLaptopCode, FaCogs, FaBriefcase, FaComments, FaInbox, FaSlidersH,
   FaUserShield, FaSignOutAlt, FaExternalLinkAlt, FaBars, FaTrash, FaPlus, FaPhoneAlt, FaWhatsapp,
-  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate, FaLayerGroup, FaClipboardCheck, FaRupeeSign, FaCalendarCheck,
+  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate, FaLayerGroup, FaClipboardCheck, FaRupeeSign, FaCalendarCheck, FaCreditCard,
 } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -30,6 +30,7 @@ const MENU = [
   { to: '/admin/r/webinars', label: 'Webinars', icon: FaChalkboard },
   { to: '/admin/students', label: 'Students', icon: FaUsers },
   { to: '/admin/orders', label: 'Orders', icon: FaReceipt },
+  { to: '/admin/payment-gateway', label: 'Payment Gateway', icon: FaCreditCard },
   { heading: 'Certificates' },
   { to: '/admin/certificates', label: 'Training Certificates', icon: FaAward },
   { to: '/admin/certificate-templates', label: 'Certificate Designer', icon: FaPaintBrush },

@@ -567,14 +567,14 @@ function PaymentStatus() {
     <div className={`mb-5 rounded-2xl border p-4 text-sm ${tone}`}>
       {data.mode === 'off' ? (
         <>
-          <b>Online payments are OFF.</b> Students see your manual payment instructions and orders wait here for approval.
-          Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> to <code>server/.env</code> and restart the app to accept UPI, cards and net banking (see <code>deploy/CYBERPANEL.md</code>).
+          <b>Online payments are OFF.</b> Students see your manual payment instructions and orders wait here for approval.{' '}
+          <Link to="/admin/payment-gateway" className="font-semibold text-brand-700 underline">Add your Razorpay keys</Link> to accept UPI, cards and net banking.
         </>
       ) : (
         <>
           <b>Razorpay is ON – {data.mode === 'live' ? 'LIVE mode (real payments)' : data.mode === 'test' ? 'TEST mode (no real money – use Razorpay test cards/UPI)' : 'key format not recognised'}.</b>{' '}
-          Paid live batches, online courses and webinars open the Razorpay checkout, and access is given automatically after payment.
-          {!data.webhook && <div className="mt-1">Recommended: add a webhook in Razorpay → Settings → Webhooks with URL <code className="select-all">{data.webhookUrl}</code> (events <i>payment.captured</i>, <i>order.paid</i>) and put its secret in <code>RAZORPAY_WEBHOOK_SECRET</code>.</div>}
+          Paid live batches, online courses and webinars open the Razorpay checkout, and access is given automatically after payment. <Link to="/admin/payment-gateway" className="font-semibold underline">Settings</Link>
+          {!data.webhook && <div className="mt-1">Recommended: set up the webhook on the <Link to="/admin/payment-gateway" className="font-semibold underline">Payment Gateway</Link> page.</div>}
           {data.webhook && <div className="mt-1">Webhook configured ✓ – payments are confirmed even if the student closes the browser.</div>}
         </>
       )}

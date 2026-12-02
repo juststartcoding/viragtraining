@@ -27,7 +27,7 @@ Courses, software products, services, portfolio, testimonials, enquiries and sit
 | Student login and dashboard | `/login`, `/register`, `/dashboard` | Students (manual enroll, reset password) |
 | Payments | – | Orders (approve manual payments) |
 
-**Payments:** add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `server/.env` to accept UPI, card and netbanking online. Without the keys, paid orders are saved as *pending*. The student sees your payment instructions (Admin → Site Settings), and you give access from **Admin → Orders → Approve**.
+**Payments:** enter your Razorpay Key ID, Key Secret and webhook secret in **Admin → Payment Gateway**. They are stored encrypted, can be tested with one click and can be paused without deleting them. `RAZORPAY_*` values in `server/.env` still work as a fallback. Without the keys, paid orders are saved as *pending*. The student sees your payment instructions (Admin → Site Settings), and you give access from **Admin → Orders → Approve**.
 For reliable confirmation, also add a webhook in the Razorpay Dashboard: URL `https://yourdomain.com/api/checkout/webhook`, events `payment.captured` and `order.paid`. Put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 
 **Videos:** paste YouTube (unlisted), Vimeo, Google Drive or direct `.mp4` links in lessons. Only enrolled students receive non-preview lesson links from the API. Unlisted YouTube links can still be shared by a student, so use Vimeo (domain-restricted), Bunny Stream or similar for stronger protection.

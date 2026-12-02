@@ -6,7 +6,9 @@ import { OnlineCourse, Batch, LiveSession, Webinar, WebinarRegistration, User, E
 import { protect } from '../middleware/auth.js';
 import { crudRouter } from '../utils/crudRouter.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
-import { startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled, paymentConfig } from '../utils/payments.js';
+import { startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled, paymentConfig, loadPaymentSettings, testRazorpayKeys, credentials } from '../utils/payments.js';
+import { PaymentSettings } from '../models/paymentSettings.js';
+import { seal } from '../utils/secretBox.js';
 import { baseUrl } from '../seo.js';
 
 const router = Router();
@@ -501,6 +503,79 @@ admin.patch(
     if (['active', 'revoked'].includes(req.body?.status)) e.status = req.body.status;
     await e.save();
     res.json(e);
+  })
+);
+
+/* Razorpay keys managed from Admin → Payment Gateway. Secrets are write-only:
+   they are stored encrypted and only their last 4 characters are ever returned. */
+const last4 = (v) => (v ? `•••• ${v.slice(-4)}` : '');
+const KEY_ID_RX = /^rzp_(test|live)_[A-Za-z0-9]{6,}$/;
+
+async function paymentSettingsView(req) {
+  const doc = await PaymentSettings.findById('razorpay').lean();
+  const c = credentials();
+  return {
+    ...paymentConfig(),
+    saved: !!doc?.keyId,
+    enabledSwitch: doc ? doc.enabled !== false : true,
+    keyId: doc?.keyId || '',
+    keySecret: c.source === 'admin' ? last4(c.keySecret) : '',
+    webhookSecret: c.source === 'admin' ? last4(c.webhookSecret) : '',
+    envKeyId: process.env.RAZORPAY_KEY_ID ? `${process.env.RAZORPAY_KEY_ID.slice(0, 9)}…` : '',
+    lastTest: doc?.lastTest || null,
+    updatedAt: doc?.updatedAt || null,
+    webhookUrl: `${baseUrl(req)}/api/checkout/webhook`,
+  };
+}
+
+admin.get('/payment-settings', asyncHandler(async (req, res) => res.json(await paymentSettingsView(req))));
+
+admin.put(
+  '/payment-settings',
+  asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const doc = (await PaymentSettings.findById('razorpay')) || new PaymentSettings({ _id: 'razorpay' });
+    if (b.keyId !== undefined) {
+      const keyId = String(b.keyId).trim();
+      if (keyId && !KEY_ID_RX.test(keyId)) throw new HttpError(400, 'Key ID should look like rzp_test_XXXX or rzp_live_XXXX');
+      if (keyId !== doc.keyId) doc.lastTest = undefined;
+      doc.keyId = keyId;
+    }
+    // empty secret field = keep the saved one
+    if (typeof b.keySecret === 'string' && b.keySecret.trim()) {
+      doc.keySecretEnc = seal(b.keySecret.trim());
+      doc.lastTest = undefined;
+    }
+    if (typeof b.webhookSecret === 'string' && b.webhookSecret.trim()) doc.webhookSecretEnc = seal(b.webhookSecret.trim());
+    if (b.clearWebhookSecret === true) doc.webhookSecretEnc = '';
+    if (typeof b.enabled === 'boolean') doc.enabled = b.enabled;
+    if (doc.keyId && !doc.keySecretEnc) throw new HttpError(400, 'Enter the Key Secret as well');
+    await doc.save();
+    await loadPaymentSettings();
+    res.json(await paymentSettingsView(req));
+  })
+);
+
+/* Remove the keys saved in the admin panel (falls back to server/.env, if any) */
+admin.delete(
+  '/payment-settings',
+  asyncHandler(async (req, res) => {
+    await PaymentSettings.deleteOne({ _id: 'razorpay' });
+    await loadPaymentSettings();
+    res.json(await paymentSettingsView(req));
+  })
+);
+
+/* Check keys with Razorpay (typed-in keys, or the saved ones) – no money is charged */
+admin.post(
+  '/payment-settings/test',
+  asyncHandler(async (req, res) => {
+    const c = credentials();
+    const keyId = String(req.body?.keyId || '').trim() || c.keyId;
+    const keySecret = String(req.body?.keySecret || '').trim() || (keyId === c.keyId ? c.keySecret : '');
+    const result = await testRazorpayKeys(keyId, keySecret);
+    if (keyId === c.keyId && c.source === 'admin') await PaymentSettings.updateOne({ _id: 'razorpay' }, { lastTest: { ...result, at: new Date() } });
+    res.json(result);
   })
 );
 
