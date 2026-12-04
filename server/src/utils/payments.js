@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { Enrollment, Order, WebinarRegistration } from '../models/lms.js';
 import { PaymentSettings } from '../models/paymentSettings.js';
+import { Setting } from '../models/index.js';
 import { HttpError } from './helpers.js';
 import { open } from './secretBox.js';
 import { notifyEnrollment, notifyWebinar } from './notify.js';
@@ -82,6 +83,9 @@ export const verifyWebhookSignature = (rawBody, signature) => {
   const secret = credentials().webhookSecret;
   return !!secret && !!rawBody && safeEqual(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'), signature);
 };
+
+/** Admin → Site Settings → "Free enrollment for live batches" (on unless switched off) */
+export const liveBatchesFree = async () => (await Setting.findOne().select('freeLiveBatches').lean())?.freeLiveBatches !== false;
 
 /** Grants access for a paid order. Idempotent: safe to call from verify + webhook + admin approve. */
 export async function fulfillOrder(order) {

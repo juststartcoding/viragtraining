@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { OnlineCourse, Batch, LiveSession, Webinar, WebinarRegistration, User, Enrollment, Order } from '../models/lms.js';
 import { protect } from '../middleware/auth.js';
 import { crudRouter } from '../utils/crudRouter.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
-import { startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled, paymentConfig, loadPaymentSettings, testRazorpayKeys, credentials } from '../utils/payments.js';
+import { liveBatchesFree, startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled, paymentConfig, loadPaymentSettings, testRazorpayKeys, credentials } from '../utils/payments.js';
 import { PaymentSettings } from '../models/paymentSettings.js';
 import { studentImageUpload } from './upload.js';
 import { seal } from '../utils/secretBox.js';
 import { baseUrl } from '../seo.js';
 import { notifyEnrollment, notifyWebinar, resendEnrollment } from '../utils/notify.js';
+import { mailEnabled } from '../utils/mailer.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -53,7 +55,8 @@ function publicCourse(c, { list }) {
 async function publicBatch(b) {
   const { meetingLink, whatsappGroup, ...rest } = b;
   const enrolled = await Enrollment.countDocuments({ batch: b._id, status: 'active' });
-  return { ...rest, enrolledCount: enrolled, seatsLeft: b.capacity ? Math.max(b.capacity - enrolled, 0) : null };
+  const free = await liveBatchesFree();
+  return { ...rest, ...(free && { price: 0, mrp: 0 }), freeJoin: free || !b.price, enrolledCount: enrolled, seatsLeft: b.capacity ? Math.max(b.capacity - enrolled, 0) : null };
 }
 
 async function publicWebinar(w) {
@@ -301,6 +304,7 @@ router.post(
       if (count >= item.capacity) throw new HttpError(400, 'Sorry, this batch is full');
     }
     if (kind === 'batch' && item.status === 'completed') throw new HttpError(400, 'This batch has completed');
+    if (kind === 'batch' && (await liveBatchesFree())) return res.json(await startCheckout({ kind, item: { ...item, price: 0 }, user: req.user }));
     // Reuse an existing pending manual order instead of creating duplicates
     const pending = await Order.findOne({ user: req.user._id, refId: item._id, status: 'pending' }).lean();
     if (pending && !razorpayEnabled()) return res.json({ manual: true, orderId: pending._id, amount: pending.amount });
@@ -344,6 +348,55 @@ router.post(
     // Paid webinar: keep a lead record, then start payment
     if (!existing) await WebinarRegistration.create({ webinar: w._id, name, email, phone, city, paid: false });
     res.json(await startCheckout({ kind: 'webinar', item: w, guest: { name, email, phone } }));
+  })
+);
+
+/**
+ * Join a FREE live batch without an account: name + email + phone.
+ * New email → account is created with a generated password (sent by email + shown once).
+ * Existing email → enrolled into that account; they log in with their own password.
+ */
+const genPassword = () => {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.randomBytes(8), (n) => abc[n % abc.length]).join('');
+};
+router.post(
+  '/batches/:key/join',
+  regLimiter,
+  asyncHandler(async (req, res) => {
+    const b = await Batch.findOne({ ...byKey(req.params.key), published: true }).lean();
+    if (!b) throw new HttpError(404, 'Batch not found');
+    if (b.price > 0 && !(await liveBatchesFree())) throw new HttpError(400, 'Please create an account to enroll in this batch');
+    if (b.status === 'completed') throw new HttpError(400, 'This batch has completed');
+    const name = s(req.body?.name, 100);
+    const email = s(req.body?.email, 150).toLowerCase();
+    const phone = s(req.body?.phone, 20);
+    if (!name) throw new HttpError(400, 'Name is required');
+    if (!EMAIL_RX.test(email)) throw new HttpError(400, 'Valid email is required');
+    if (!PHONE_RX.test(phone)) throw new HttpError(400, 'Valid phone number is required');
+
+    const info = { title: b.title, startDate: b.startDate, schedule: b.schedule, platform: b.platform };
+    let user = await User.findOne({ email });
+    let password = '';
+    if (user) {
+      if (!user.active) throw new HttpError(403, 'This account is disabled. Please contact us.');
+      if (await Enrollment.exists({ user: user._id, batch: b._id, status: 'active' })) return res.json({ enrolled: true, already: true, existing: true, batch: info, whatsappGroup: b.whatsappGroup });
+    }
+    if (b.capacity && (await Enrollment.countDocuments({ batch: b._id, status: 'active' })) >= b.capacity) throw new HttpError(400, 'Sorry, this batch is full');
+    if (!user) {
+      password = genPassword();
+      user = await User.create({ name, email, phone, password, tempPassEnc: seal(password) });
+      await WebinarRegistration.updateMany({ email, user: null }, { user: user._id });
+    }
+    await startCheckout({ kind: 'batch', item: { ...b, price: 0 }, user }); // free order → enrollment → thank-you email with login
+    res.status(201).json({
+      enrolled: true,
+      existing: !password,
+      emailed: mailEnabled(),
+      batch: info,
+      whatsappGroup: b.whatsappGroup,
+      ...(password && { token: signStudent(user._id), user: studentDto(user), login: { email, password } }),
+    });
   })
 );
 

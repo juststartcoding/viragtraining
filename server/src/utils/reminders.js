@@ -9,6 +9,7 @@
 import { Order, Enrollment, WebinarRegistration, OnlineCourse, Batch, Webinar, User } from '../models/lms.js';
 import { Setting } from '../models/index.js';
 import { mailConfig, mailEnabled, paymentPendingEmail, siteUrl } from './mailer.js';
+import { liveBatchesFree } from './payments.js';
 
 const MIN = 60 * 1000;
 export const FIRST_AFTER = 30 * MIN;
@@ -42,7 +43,7 @@ async function remind(o, level) {
   const item = Model && (await Model.findById(o.refId).lean());
   if (!item || item.published === false) return;
   if (o.kind === 'webinar' && new Date(item.startsAt).getTime() + (item.durationMins || 60) * MIN < Date.now()) return;
-  if (o.kind === 'batch' && item.status === 'completed') return;
+  if (o.kind === 'batch' && (item.status === 'completed' || (await liveBatchesFree()))) return; // free now – nothing to pay
 
   const s = o.gateway === 'manual' ? (await Setting.findOne().select('upiId upiName siteName').lean()) || {} : {};
   await paymentPendingEmail({

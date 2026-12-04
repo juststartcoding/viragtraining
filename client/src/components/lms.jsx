@@ -264,6 +264,7 @@ export function PurchaseButton({ kind, item, className = '', label }) {
   const [state, setState] = useState({ enrolled: false, pending: false, loading: !!student });
   const [busy, setBusy] = useState(false);
   const [manual, setManual] = useState(null);
+  const [joining, setJoining] = useState(false);
 
   useEffect(() => {
     if (!student || !item?._id) return setState({ enrolled: false, pending: false, loading: false });
@@ -276,6 +277,7 @@ export function PurchaseButton({ kind, item, className = '', label }) {
   const goTo = kind === 'course' ? `/learn/${item.slug}/watch` : '/dashboard?tab=classes';
 
   const onClick = async () => {
+    if (!student && kind === 'batch' && item.freeJoin) return setJoining(true); // free batch: no account needed
     if (!student) return nav(`/register?next=${encodeURIComponent(loc.pathname)}`);
     if (state.enrolled) return nav(goTo);
     setBusy(true);
@@ -319,7 +321,74 @@ export function PurchaseButton({ kind, item, className = '', label }) {
         <ManualPaymentModal info={manual} title={item.title} onClose={() => setManual(null)}
           onSubmitted={({ utr }) => setState((x) => ({ ...x, pendingOrder: { ...x.pendingOrder, submitted: true, utr } }))} />
       )}
+      {joining && <JoinBatchModal batch={item} onClose={() => setJoining(false)} onJoined={(r) => r.token && setState({ enrolled: true, pending: false, loading: false })} />}
     </>
+  );
+}
+
+/** Join a free live batch with just name, email and phone – the account is created automatically */
+export function JoinBatchModal({ batch, onClose, onJoined }) {
+  const { signIn } = useStudent();
+  const [f, setF] = useState({ name: '', email: '', phone: '' });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/batches/${batch.slug || batch._id}/join`, f);
+      if (data.token) signIn({ token: data.token, user: data.user });
+      setDone(data);
+      onJoined?.(data);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <Modal onClose={onClose}>
+        <div className="text-center">
+          <div className="icon-3d mx-auto h-16 w-16 bg-gradient-to-br from-emerald-400 to-teal-600 text-3xl"><FaCheckCircle /></div>
+          <h3 className="mt-4 text-2xl">{done.already ? 'You are already enrolled!' : 'Thank you for joining! 🎉'}</h3>
+          <p className="mt-2 text-sm text-slate-500">{done.batch?.title}{done.batch?.startDate && ` · starts ${fmtDate(done.batch.startDate)}`}{done.batch?.schedule && ` · ${done.batch.schedule}`}</p>
+        </div>
+        {done.whatsappGroup && (
+          <a href={done.whatsappGroup} target="_blank" rel="noreferrer" className="btn mt-5 w-full bg-green-600 text-white hover:bg-green-700"><FaWhatsapp className="text-lg" /> Join the WhatsApp group</a>
+        )}
+        {done.login ? (
+          <div className="mt-5 rounded-2xl bg-brand-50 p-4 text-left text-sm">
+            <div className="text-xs font-semibold uppercase tracking-wide text-brand-700">Your student login</div>
+            <div className="mt-2">Username: <b className="[overflow-wrap:anywhere]">{done.login.email}</b></div>
+            <div>Password: <b className="font-mono text-base">{done.login.password}</b></div>
+            <p className="mt-2 text-xs text-slate-500">{done.emailed ? 'We have also emailed these details to you. ' : ''}You are now logged in – please note down this password to log in later.</p>
+          </div>
+        ) : (
+          <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">You already have an account with this email. Log in with your password to see your classes.{!done.already && done.emailed && ' We have emailed you the batch details.'}</p>
+        )}
+        <Link to={done.login ? '/dashboard?tab=classes' : `/login?next=${encodeURIComponent('/dashboard?tab=classes')}`} onClick={onClose} className="btn btn-primary mt-4 w-full">
+          {done.login ? 'Go to My Classes →' : 'Log in'}
+        </Link>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal onClose={onClose}>
+      <h3 className="pr-8 text-xl">Join {batch.title}</h3>
+      <p className="mt-1 text-sm text-slate-500">Free enrollment – just fill in your details. Your student account is created automatically.</p>
+      <form onSubmit={submit} className="mt-5 space-y-3">
+        <input className="input" required maxLength={100} placeholder="Full name" value={f.name} onChange={set('name')} autoComplete="name" />
+        <input className="input" required type="email" maxLength={150} placeholder="Email address" value={f.email} onChange={set('email')} autoComplete="email" />
+        <input className="input" required type="tel" maxLength={20} placeholder="Mobile number" value={f.phone} onChange={set('phone')} autoComplete="tel" />
+        <button disabled={busy} className="btn btn-accent w-full py-3.5 text-base">{busy ? 'Please wait...' : 'Join Batch – Free'}</button>
+        <p className="text-center text-xs text-slate-500">Already have an account? <Link to={`/login?next=${encodeURIComponent(location.pathname)}`} onClick={onClose} className="font-semibold text-brand-700">Log in</Link></p>
+      </form>
+    </Modal>
   );
 }
 

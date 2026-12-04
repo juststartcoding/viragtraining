@@ -27,7 +27,7 @@ export function StudentProvider({ children }) {
     setStudent(null);
   };
 
-  return <StudentContext.Provider value={{ student, setStudent, checking, login, register, logout }}>{children}</StudentContext.Provider>;
+  return <StudentContext.Provider value={{ student, setStudent, checking, login, register, logout, signIn: save }}>{children}</StudentContext.Provider>;
 }
 
 export const useStudent = () => useContext(StudentContext);

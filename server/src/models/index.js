@@ -112,6 +112,7 @@ const settingSchema = new Schema(
     mapEmbedUrl: str,
     workingHours: str,
     showCourseFees: { type: Boolean, default: false }, // classroom course fees on the public site
+    freeLiveBatches: { type: Boolean, default: true }, // live batches: no payment, join with name/email/phone
     certificatePrefix: { ...str, default: 'VTS' },
     upiId: str, // e.g. yourname@okhdfcbank – QR with amount is generated from this
     upiName: str, // payee name shown in the UPI app

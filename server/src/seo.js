@@ -166,7 +166,7 @@ const DETAIL = [
             url: ctx.url,
             image: ctx.abs(b.thumbnail),
             provider: ctx.provider,
-            offers: offer(b.price, ctx.url),
+            offers: offer((await settings()).freeLiveBatches === false ? b.price : 0, ctx.url),
             instance: clean({ '@type': 'CourseInstance', courseMode: /offline/i.test(b.mode) ? 'Blended' : 'Online', startDate: b.startDate ? new Date(b.startDate).toISOString() : undefined, instructor: b.trainer?.name ? { '@type': 'Person', name: b.trainer.name } : undefined }),
           }),
           breadcrumbs(ctx.base, [['Live Batches', '/batches'], [b.title, ctx.path]]),

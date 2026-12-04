@@ -34,6 +34,13 @@ For reliable confirmation, also add a webhook in the Razorpay Dashboard: URL `ht
 
 **Live classes:** the student "Join Class" button opens 30 minutes before the start time. It checks enrollment, marks attendance automatically and only then reveals the Zoom/Meet link.
 
+## Free live batches (join without an account)
+
+- **Admin → Site Settings → Live batches → "Free enrollment for live batches"** (on by default): batch prices are shown as Free and no payment is asked.
+- A visitor clicks **Join Batch**, enters name, email and mobile – they are enrolled immediately, an account is created with a generated password (shown once on screen and emailed in the thank-you email) and they are logged in.
+- If the email already has an account, they are enrolled into it and asked to log in with their own password (no password is exposed).
+- Turn the setting off to charge the batch price again (Razorpay / UPI); the price saved on each batch is kept.
+
 ## Enrollment emails & WhatsApp groups
 
 - **Admin → Email (SMTP)**: enter the SMTP account (Gmail App Password, CyberPanel mailbox, Zoho…), send a test, see the recent email log. The password is stored encrypted.

@@ -151,15 +151,15 @@ export async function enrollmentEmail({ name, email, password, title, kindLabel,
   const html = layout(
     site,
     `Welcome! You are enrolled 🎉`,
-    `<p style="font-size:15px;line-height:1.6;margin:0">Hi ${esc(name || 'there')},<br>Your enrollment in <b>${esc(title)}</b>${kindLabel ? ` (${esc(kindLabel)})` : ''} is confirmed.</p>
+    `<p style="font-size:15px;line-height:1.6;margin:0">Hi ${esc(name || 'there')},<br>Thank you for joining <b>${esc(title)}</b>${kindLabel ? ` (${esc(kindLabel)})` : ''}! Your enrollment is confirmed.</p>
      ${lines(details)}
      ${groupBox(whatsappGroup)}
      ${loginBox(site, email, password)}
      ${btn(`${site.url}${dashboardPath}`, 'Open my dashboard')}
      <p style="font-size:13px;color:#64748b;margin-top:22px">Questions? Just reply to this email${site.whatsapp ? ` or WhatsApp us at +${esc(site.whatsapp)}` : ''}.</p>`
   );
-  const text = `Hi ${name},\nYour enrollment in ${title} is confirmed.\n${details.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')}\n${whatsappGroup ? `\nJoin the WhatsApp group: ${whatsappGroup}\n` : ''}\nLogin: ${site.url}/login\nUsername: ${email}\nPassword: ${password || 'the password you created while signing up'}\n`;
-  return sendMail({ to: email, subject: `Enrollment confirmed – ${title}`, html, text, kind: 'enrollment' });
+  const text = `Hi ${name},\nThank you for joining ${title}! Your enrollment is confirmed.\n${details.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')}\n${whatsappGroup ? `\nJoin the WhatsApp group: ${whatsappGroup}\n` : ''}\nLogin: ${site.url}/login\nUsername: ${email}\nPassword: ${password || 'the password you created while signing up'}\n`;
+  return sendMail({ to: email, subject: `Thank you for joining – ${title}`, html, text, kind: 'enrollment' });
 }
 
 /** Webinar registration confirmed (free, or paid after verification) */
