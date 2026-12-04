@@ -20,6 +20,17 @@ const upload = multer({
     ALLOWED[file.mimetype] ? cb(null, true) : cb(new HttpError(400, 'Only JPG, PNG, WEBP, GIF images or PDF files are allowed')),
 });
 
+/** Images only, 5 MB – for payment screenshots uploaded by students */
+export const studentImageUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (_req, file, cb) => cb(null, `proof-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ALLOWED[file.mimetype]}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) =>
+    ALLOWED[file.mimetype] && file.mimetype.startsWith('image/') ? cb(null, true) : cb(new HttpError(400, 'Please upload a JPG, PNG or WEBP screenshot')),
+}).single('image');
+
 const router = Router();
 router.post('/', protect, upload.single('image'), (req, res) => {
   if (!req.file) throw new HttpError(400, 'No file uploaded');

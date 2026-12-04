@@ -5,7 +5,7 @@ import {
   FaArrowLeft, FaPlus, FaTrash, FaEdit, FaUsers, FaVideo, FaCheckCircle, FaExternalLinkAlt, FaWhatsapp, FaSearch,
   FaUserPlus, FaRupeeSign, FaClipboardList, FaCalendarAlt, FaCheck, FaTimes, FaBan,
 } from 'react-icons/fa';
-import { api, useApi, errMsg } from '../lib/api';
+import { api, useApi, errMsg, assetUrl } from '../lib/api';
 import { fmtDateTime, fmtDate, inr, toLocalInput, rupees } from '../lib/format';
 import { Loader } from '../components/ui';
 import { Modal } from '../components/lms';
@@ -353,7 +353,7 @@ export function WebinarRegistrations() {
           <input className="input w-72" placeholder="Search name, email, phone, city" value={q} onChange={(e) => setQ(e.target.value)} />
           <span className="text-xs text-slate-500">Tip: use the WhatsApp icon to send a reminder with the join link.</span>
         </div>
-        <table className="w-full text-left text-sm">
+        <table className="mtable w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">City</th><th className="px-4 py-3">Registered</th><th className="px-4 py-3">Status</th><th className="px-4 py-3" /></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {list.map((r) => (
@@ -523,7 +523,7 @@ export function Students() {
       </div>
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-14" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Phone</th><th className="px-4 py-3">Enrollments</th><th className="px-4 py-3">Joined</th><th /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.map((u) => (
@@ -567,8 +567,8 @@ function PaymentStatus() {
     <div className={`mb-5 rounded-2xl border p-4 text-sm ${tone}`}>
       {data.mode === 'off' ? (
         <>
-          <b>Online payments are OFF.</b> Students see your manual payment instructions and orders wait here for approval.{' '}
-          <Link to="/admin/payment-gateway" className="font-semibold text-brand-700 underline">Add your Razorpay keys</Link> to accept UPI, cards and net banking.
+          <b>Payments by UPI QR.</b> Students pay with the QR code and submit their UTR / screenshot – check the amount in your bank or UPI app, then click <b>Verify &amp; approve</b>.
+          Filter “Payment submitted” to see who is waiting. <Link to="/admin/payment-gateway" className="font-semibold text-brand-700 underline">UPI settings</Link>
         </>
       ) : (
         <>
@@ -587,7 +587,8 @@ const ORDER_STYLE = { paid: 'bg-emerald-50 text-emerald-700', pending: 'bg-amber
 
 export function Orders() {
   const [status, setStatus] = useState('');
-  const { data, loading, reload } = useApi(`/admin/orders${status ? `?status=${status}` : ''}`, []);
+  const { data: raw, loading, reload } = useApi(`/admin/orders${status && status !== 'submitted' ? `?status=${status}` : status === 'submitted' ? '?status=pending' : ''}`, []);
+  const data = status === 'submitted' ? raw.filter((o) => o.proofSubmittedAt) : raw;
 
   const approve = async (o) => {
     const notes = prompt(`Approve payment of ${inr(o.amount)} for "${o.title}"?\nOptional note (e.g. UPI ref no.):`, '');
@@ -595,14 +596,19 @@ export function Orders() {
     try {
       await api.post(`/admin/orders/${o._id}/approve`, { notes });
       toast.success('Payment approved – access granted');
+      const b = buyer(o);
+      if (b.phone && confirm(`Access granted. Send ${b.name} a confirmation on WhatsApp?`)) {
+        window.open(waLink(b.phone, `Hello ${b.name}, we have received your payment of ${inr(o.amount)} for "${o.title}". Your access is now active – log in at ${location.origin}/login to get started. Thank you!`), '_blank');
+      }
       reload();
     } catch (err) {
       toast.error(errMsg(err));
     }
   };
   const cancel = async (o) => {
-    if (!confirm('Cancel this order?')) return;
-    await api.post(`/admin/orders/${o._id}/cancel`);
+    const reason = prompt('Reject / cancel this order? Optional reason shown to the student (e.g. "UTR not found"):', o.proofSubmittedAt ? 'Payment not found – please check the UTR and pay again' : '');
+    if (reason === null) return;
+    await api.post(`/admin/orders/${o._id}/cancel`, { reason });
     reload();
   };
   const buyer = (o) => o.user || o.guest || {};
@@ -614,6 +620,7 @@ export function Orders() {
         <div className="flex gap-2">
           <select className="input w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All orders</option>
+            <option value="submitted">💳 Payment submitted – verify</option>
             {Object.keys(ORDER_STYLE).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <button onClick={() => downloadCsv('orders', [[(o) => fmtDateTime(o.createdAt), 'Date'], ['title', 'Item'], ['kind', 'Type'], ['amount', 'Amount'], ['status', 'Status'], ['gateway', 'Gateway'], [(o) => buyer(o).name, 'Buyer'], [(o) => buyer(o).email, 'Email'], [(o) => buyer(o).phone, 'Phone'], ['razorpayPaymentId', 'Payment ID'], ['notes', 'Notes']], data)} className="btn btn-outline">CSV</button>
@@ -622,7 +629,7 @@ export function Orders() {
       <PaymentStatus />
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-14" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Item</th><th className="px-4 py-3">Buyer</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th><th /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.map((o) => {
@@ -633,10 +640,16 @@ export function Orders() {
                     <td className="px-4 py-3"><div className="font-semibold text-slate-900">{o.title}</div><div className="text-xs capitalize text-slate-500">{o.kind} · {o.gateway}</div></td>
                     <td className="px-4 py-3 text-slate-600"><div>{b.name}</div><div className="text-xs">{b.email} {b.phone && `· ${b.phone}`}</div></td>
                     <td className="px-4 py-3 font-semibold">{inr(o.amount)}</td>
-                    <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ORDER_STYLE[o.status]}`}>{o.status === 'created' && o.gateway === 'razorpay' ? 'not completed' : o.status}</span>{o.razorpayPaymentId && <div className="mt-1 font-mono text-[11px] text-slate-400">{o.razorpayPaymentId}</div>}{o.notes && <div className="mt-1 text-xs text-slate-400">{o.notes}</div>}</td>
+                    <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ORDER_STYLE[o.status]}`}>{o.status === 'created' && o.gateway === 'razorpay' ? 'not completed' : o.status}</span>{o.razorpayPaymentId && <div className="mt-1 font-mono text-[11px] text-slate-400">{o.razorpayPaymentId}</div>}
+                      {o.utr && (
+                        <div className={`mt-1 rounded-lg px-2 py-1 text-[11px] ${o.utrDuplicate ? 'bg-red-50 text-red-700' : 'bg-sky-50 text-sky-800'}`}>
+                          UTR <b className="font-mono">{o.utr}</b>{o.utrDuplicate && ' ⚠ used on another order'}
+                          {o.proofImage && <a href={assetUrl(o.proofImage)} target="_blank" rel="noreferrer" className="ml-2 font-semibold underline">screenshot</a>}
+                        </div>
+                      )}{o.notes && <div className="mt-1 text-xs text-slate-400">{o.notes}</div>}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        {['pending', 'created'].includes(o.status) && <button onClick={() => approve(o)} className="btn btn-primary btn-sm"><FaCheck /> Approve</button>}
+                        {['pending', 'created'].includes(o.status) && <button onClick={() => approve(o)} className={`btn btn-sm ${o.proofSubmittedAt ? 'btn-accent' : 'btn-primary'}`}><FaCheck /> {o.proofSubmittedAt ? 'Verify & approve' : 'Approve'}</button>}
                         {['pending', 'created'].includes(o.status) && <button onClick={() => cancel(o)} className="btn btn-outline btn-sm"><FaTimes /></button>}
                         {b.phone && <a href={waLink(b.phone, `Hi ${b.name}, regarding your order for "${o.title}" (${inr(o.amount)})`)} target="_blank" rel="noreferrer" className="rounded-lg p-2 text-green-600 hover:bg-green-50" aria-label="WhatsApp"><FaWhatsapp /></a>}
                       </div>

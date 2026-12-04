@@ -11,6 +11,7 @@ import { fmtDateTime, fmtDate, inr, googleCalendarUrl } from '../../lib/format';
 import { Seo, Loader, FitImage } from '../../components/ui';
 import MyCertificates from './MyCertificates';
 import MyAdmissions from './MyAdmissions';
+import { ManualPaymentModal } from '../../components/lms';
 
 const TABS = [
   { id: 'courses', label: 'My Courses', icon: FaBookOpen },
@@ -39,7 +40,7 @@ function Courses({ items }) {
           {e.course.thumbnail ? (
             <FitImage src={e.course.thumbnail} className="aspect-video w-full" />
           ) : (
-            <div className="grid-lines flex aspect-video items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-800"><FaPlayCircle className="text-5xl text-white/80" /></div>
+            <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-gradient-to-br from-indigo-600 to-purple-800"><div className="grid-lines absolute inset-0 opacity-40" /><FaPlayCircle className="relative text-5xl text-white/80" /></div>
           )}
           <div className="flex flex-1 flex-col p-5">
             <h3 className="text-base leading-snug">{e.course.title}</h3>
@@ -156,25 +157,45 @@ function Webinars({ items }) {
 
 const ORDER_STYLE = { paid: 'bg-emerald-50 text-emerald-700', pending: 'bg-amber-50 text-amber-700', created: 'bg-slate-100 text-slate-500', failed: 'bg-red-50 text-red-600', cancelled: 'bg-slate-100 text-slate-500' };
 
-function Orders({ items }) {
+function Orders({ items, onChanged }) {
+  const [paying, setPaying] = useState(null);
   if (!items.length) return <EmptyBox text="No orders yet." />;
+  const label = (o) =>
+    o.status === 'pending' ? (o.proofSubmittedAt ? 'Under verification' : 'Payment due') : o.status === 'cancelled' ? 'Cancelled' : o.status === 'created' ? 'Not completed' : o.status === 'paid' ? 'Paid' : o.status;
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Item</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Order ID</th></tr></thead>
-        <tbody className="divide-y divide-slate-100">
-          {items.map((o) => (
-            <tr key={o._id}>
-              <td className="px-4 py-3 text-slate-500">{fmtDate(o.createdAt)}</td>
-              <td className="px-4 py-3 font-medium text-slate-900">{o.title}</td>
-              <td className="px-4 py-3">{inr(o.amount)}</td>
-              <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ORDER_STYLE[o.status]}`}>{o.status === 'pending' ? 'Awaiting verification' : o.status}</span></td>
-              <td className="px-4 py-3"><code className="text-xs">{String(o._id).slice(-8).toUpperCase()}</code></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="space-y-3">
+        {items.map((o) => (
+          <div key={o._id} className="card flex flex-wrap items-center gap-3 p-4 sm:p-5">
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-slate-900">{o.title}</div>
+              <div className="mt-0.5 text-xs text-slate-500">
+                {fmtDate(o.createdAt)} · Order <code>{String(o._id).slice(-6).toUpperCase()}</code>
+                {o.utr && <> · UTR <code>{o.utr}</code></>}
+              </div>
+              {o.status === 'cancelled' && o.rejectReason && <div className="mt-1 text-xs text-red-600">Reason: {o.rejectReason}</div>}
+            </div>
+            <div className="text-right">
+              <div className="font-bold text-slate-900">{inr(o.amount)}</div>
+              <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${o.status === 'pending' && !o.proofSubmittedAt ? 'bg-red-50 text-red-600' : ORDER_STYLE[o.status]}`}>{label(o)}</span>
+            </div>
+            {o.status === 'pending' && (
+              <button onClick={() => setPaying(o)} className={`btn btn-sm w-full sm:w-auto ${o.proofSubmittedAt ? 'btn-outline' : 'btn-accent'}`}>
+                {o.proofSubmittedAt ? 'View payment details' : `Pay ${inr(o.amount)} now`}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {paying && (
+        <ManualPaymentModal
+          info={{ orderId: paying._id, amount: paying.amount, submitted: !!paying.proofSubmittedAt, utr: paying.utr }}
+          title={paying.title}
+          onClose={() => setPaying(null)}
+          onSubmitted={() => onChanged?.()}
+        />
+      )}
+    </>
   );
 }
 
@@ -224,17 +245,22 @@ export default function StudentDashboard() {
   const { student, checking, logout } = useStudent();
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'courses';
-  const { data, loading } = useApi(student ? '/student/dashboard' : null);
+  const { data, loading, reload } = useApi(student ? '/student/dashboard' : null);
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((x) => x + 1), 60000); // refresh "Join" availability
     return () => clearInterval(t);
   }, []);
 
+  // keep the selected tab visible in the horizontally scrolling tab bar (phones)
+  useEffect(() => {
+    document.querySelector('button[data-active="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [tab, loading]);
+
   if (checking) return <div className="pt-32"><Loader /></div>;
   if (!student) return <Navigate to="/login?next=/dashboard" replace />;
 
-  const counts = data && { courses: data.courses.length, classes: data.upcoming.length, webinars: data.webinars.length, orders: data.orders.length };
+  const counts = data && { courses: data.courses.length, classes: data.upcoming.length, webinars: data.webinars.length, orders: data.orders.filter((o) => o.status === 'pending' && !o.proofSubmittedAt).length || data.orders.length };
 
   return (
     <>
@@ -252,7 +278,7 @@ export default function StudentDashboard() {
       <div className="container-x relative -mt-14 pb-20">
         <div className="mb-8 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-brand-950/10">
           {TABS.map(({ id, label, icon: I }) => (
-            <button key={id} onClick={() => setParams({ tab: id })}
+            <button key={id} data-active={tab === id} onClick={() => setParams({ tab: id })}
               className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === id ? 'bg-brand-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50'}`}>
               <I /> {label}
               {counts?.[id] > 0 && <span className={`rounded-full px-2 text-xs ${tab === id ? 'bg-white/20' : 'bg-slate-100'}`}>{counts[id]}</span>}
@@ -269,7 +295,7 @@ export default function StudentDashboard() {
             )}
             {tab === 'classes' && <Classes data={data} />}
             {tab === 'webinars' && <Webinars items={data.webinars} />}
-            {tab === 'orders' && <Orders items={data.orders} />}
+            {tab === 'orders' && <Orders items={data.orders} onChanged={reload} />}
             {tab === 'profile' && <Profile />}
             {tab === 'certificates' && <MyCertificates />}
           </>

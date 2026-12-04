@@ -179,6 +179,11 @@ const orderSchema = new Schema(
     razorpayPaymentId: str,
     paidAt: { type: Date, default: null },
     notes: str,
+    // Manual UPI / QR payment: the buyer submits the transaction reference (+ screenshot)
+    utr: { ...str, maxlength: 40 },
+    proofImage: str,
+    proofSubmittedAt: { type: Date, default: null },
+    rejectReason: { ...str, maxlength: 300 },
   },
   { timestamps: true }
 );

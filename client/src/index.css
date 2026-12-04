@@ -133,3 +133,14 @@
   .animate-float, .animate-float-slow, .animate-float-delay, .marquee-track, .orb, .cube { animation: none !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* Admin tables become stacked cards on phones (add class "mtable" to a <table>) */
+@media (max-width: 639px) {
+  table.mtable, table.mtable tbody, table.mtable tr, table.mtable td { display: block; width: 100%; }
+  table.mtable thead { display: none; }
+  table.mtable tr { padding: 12px 14px; border-bottom: 1px solid rgb(241 245 249); }
+  table.mtable td { padding: 3px 0 !important; max-width: none !important; white-space: normal !important; overflow: visible !important; text-align: left !important; }
+  table.mtable td:empty { display: none; }
+  table.mtable td > div.flex.justify-end { justify-content: flex-start; flex-wrap: wrap; margin-top: 6px; }
+  table.mtable td[colspan] { text-align: center !important; padding: 24px 0 !important; }
+}

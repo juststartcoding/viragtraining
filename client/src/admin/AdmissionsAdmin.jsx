@@ -259,7 +259,7 @@ export default function AdmissionsAdmin() {
 
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-14" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
               <tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Course</th><th className="px-4 py-3">Enrollment</th><th className="px-4 py-3">Fees</th><th className="px-4 py-3">Status</th><th className="px-4 py-3" /></tr>
             </thead>

@@ -115,7 +115,7 @@ function RegisterForm({ w }) {
       </button>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-400"><FaLock /> We respect your privacy. No spam.</p>
       {w.seatsLeft !== null && w.seatsLeft > 0 && w.seatsLeft <= 50 && <p className="mt-2 text-center text-xs font-semibold text-red-600">Only {w.seatsLeft} seats left!</p>}
-      {manual && <ManualPaymentModal info={manual} title={w.title} onClose={() => setManual(null)} />}
+      {manual && <ManualPaymentModal info={manual} title={w.title} guestEmail={form.email.trim().toLowerCase()} onClose={() => setManual(null)} />}
     </form>
   );
 }

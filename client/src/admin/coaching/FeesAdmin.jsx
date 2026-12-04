@@ -42,7 +42,7 @@ function Dues({ onOpen }) {
       </div>
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-12" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Course / batch</th><th className="px-4 py-3">Paid / net</th><th className="px-4 py-3">Balance</th><th className="px-4 py-3">Next due</th><th /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((r) => (
@@ -101,7 +101,7 @@ function Collections() {
       </div>
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-12" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Receipt</th><th className="px-4 py-3">Student</th><th className="px-4 py-3">Course</th><th className="px-4 py-3">Mode</th><th className="px-4 py-3 text-right">Amount</th><th /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.payments.map((p) => (

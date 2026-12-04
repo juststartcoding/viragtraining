@@ -8,6 +8,7 @@ import { crudRouter } from '../utils/crudRouter.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
 import { startCheckout, fulfillOrder, verifyCheckoutSignature, verifyWebhookSignature, razorpayEnabled, paymentConfig, loadPaymentSettings, testRazorpayKeys, credentials } from '../utils/payments.js';
 import { PaymentSettings } from '../models/paymentSettings.js';
+import { studentImageUpload } from './upload.js';
 import { seal } from '../utils/secretBox.js';
 import { baseUrl } from '../seo.js';
 
@@ -217,8 +218,8 @@ router.get(
     const id = oid(req.query.id);
     if (!id) throw new HttpError(400, 'Invalid id');
     const e = await Enrollment.findOne({ user: req.user._id, [kind]: id, status: 'active' }).lean();
-    const pending = e ? null : await Order.findOne({ user: req.user._id, refId: id, status: 'pending' }).select('_id amount').lean();
-    res.json({ enrolled: !!e, pending: !!pending, pendingOrder: pending ? { orderId: pending._id, amount: pending.amount } : null });
+    const pending = e ? null : await Order.findOne({ user: req.user._id, refId: id, status: 'pending' }).select('_id amount utr proofSubmittedAt').lean();
+    res.json({ enrolled: !!e, pending: !!pending, pendingOrder: pending ? { orderId: pending._id, amount: pending.amount, submitted: !!pending.proofSubmittedAt, utr: pending.utr } : null });
   })
 );
 
@@ -388,6 +389,55 @@ router.get(
       .lean();
     if (!e || !e.course?.certificate) throw new HttpError(404, 'Certificate not found');
     res.json({ id: e._id, studentName: e.user?.name, courseTitle: e.course.title, instructor: e.course.instructor?.name, completedAt: e.completedAt });
+  })
+);
+
+/* ============================ Manual UPI / QR payment proof ============================ */
+const UTR_RX = /^[A-Za-z0-9]{6,30}$/;
+const proofLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, message: { message: 'Too many attempts, please try later' } });
+
+async function saveProof(order, b) {
+  if (order.status !== 'pending') throw new HttpError(400, order.status === 'paid' ? 'This order is already paid' : 'This order is no longer open – please start again');
+  const utr = s(b.utr, 40).replace(/\s+/g, '');
+  if (!UTR_RX.test(utr)) throw new HttpError(400, 'Enter the UTR / transaction ID shown in your UPI app (usually 12 digits)');
+  if (await Order.exists({ _id: { $ne: order._id }, utr: new RegExp(`^${utr}$`, 'i'), status: { $in: ['pending', 'paid'] } }))
+    throw new HttpError(409, 'This UTR has already been used for another order. Please check the number.');
+  order.utr = utr;
+  if (typeof b.proofImage === 'string' && /^\/uploads\/proof-[\w.-]+$/.test(b.proofImage)) order.proofImage = b.proofImage;
+  order.proofSubmittedAt = new Date();
+  await order.save();
+  return { message: 'Payment details submitted. We will verify and activate your access shortly.', orderId: order._id, utr: order.utr };
+}
+
+/* screenshot upload for logged-in students */
+router.post('/student/upload', proofLimiter, protectStudent, (req, res, next) =>
+  studentImageUpload(req, res, (err) => {
+    if (err) return next(err.name === 'MulterError' ? new HttpError(400, err.code === 'LIMIT_FILE_SIZE' ? 'Screenshot must be under 5 MB' : err.message) : err);
+    if (!req.file) return next(new HttpError(400, 'No file uploaded'));
+    res.status(201).json({ url: `/uploads/${req.file.filename}` });
+  })
+);
+
+router.post(
+  '/student/orders/:id/payment-proof',
+  proofLimiter,
+  protectStudent,
+  asyncHandler(async (req, res) => {
+    const order = await Order.findOne({ _id: oid(req.params.id), user: req.user._id });
+    if (!order) throw new HttpError(404, 'Order not found');
+    res.json(await saveProof(order, req.body || {}));
+  })
+);
+
+/* webinar buyers without an account confirm with the email they registered with */
+router.post(
+  '/orders/:id/payment-proof',
+  proofLimiter,
+  asyncHandler(async (req, res) => {
+    const email = s(req.body?.email, 150).toLowerCase();
+    const order = await Order.findOne({ _id: oid(req.params.id), user: null, 'guest.email': email });
+    if (!order || !email) throw new HttpError(404, 'Order not found');
+    res.json(await saveProof(order, { utr: req.body?.utr })); // guests cannot upload files
   })
 );
 
@@ -587,7 +637,11 @@ admin.get(
   '/orders',
   asyncHandler(async (req, res) => {
     const q = typeof req.query.status === 'string' && req.query.status ? { status: req.query.status } : {};
-    res.json(await Order.find(q).populate('user', 'name email phone').sort({ createdAt: -1 }).limit(500).lean());
+    const list = await Order.find(q).populate('user', 'name email phone').sort({ createdAt: -1 }).limit(500).lean();
+    // the same UTR on two orders usually means a reused screenshot
+    const utrs = list.map((o) => o.utr).filter(Boolean);
+    const dup = new Set((await Order.aggregate([{ $match: { utr: { $in: utrs } } }, { $group: { _id: { $toLower: '$utr' }, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }])).map((r) => r._id));
+    res.json(list.map((o) => ({ ...o, utrDuplicate: !!o.utr && dup.has(o.utr.toLowerCase()) })));
   })
 );
 
@@ -609,6 +663,7 @@ admin.post(
     if (!order) throw new HttpError(404, 'Order not found');
     if (order.status === 'paid') throw new HttpError(400, 'Paid orders cannot be cancelled here');
     order.status = 'cancelled';
+    if (req.body?.reason) order.rejectReason = s(req.body.reason, 300);
     await order.save();
     res.json(order);
   })

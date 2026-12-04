@@ -411,7 +411,7 @@ export default function CertificatesAdmin() {
 
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-14" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3"><input type="checkbox" className="accent-brand-600" checked={data.length > 0 && selected.length === data.length} onChange={(e) => setSelected(e.target.checked ? data.map((c) => c._id) : [])} /></th>

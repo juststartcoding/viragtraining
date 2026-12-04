@@ -30,7 +30,7 @@ const MENU = [
   { to: '/admin/r/webinars', label: 'Webinars', icon: FaChalkboard },
   { to: '/admin/students', label: 'Students', icon: FaUsers },
   { to: '/admin/orders', label: 'Orders', icon: FaReceipt },
-  { to: '/admin/payment-gateway', label: 'Payment Gateway', icon: FaCreditCard },
+  { to: '/admin/payment-gateway', label: 'Payments (UPI / Gateway)', icon: FaCreditCard },
   { heading: 'Certificates' },
   { to: '/admin/certificates', label: 'Training Certificates', icon: FaAward },
   { to: '/admin/certificate-templates', label: 'Certificate Designer', icon: FaPaintBrush },

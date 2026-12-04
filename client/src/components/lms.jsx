@@ -125,8 +125,8 @@ export function Modal({ onClose, children, wide = false }) {
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-md'} rounded-3xl bg-white p-6 shadow-2xl md:p-8`}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`relative my-4 w-full ${wide ? 'max-w-4xl' : 'max-w-md'} rounded-3xl bg-white p-5 shadow-2xl sm:my-8 md:p-8`}>
         <button onClick={onClose} className="absolute right-4 top-4 rounded-full p-2 text-slate-500 hover:bg-slate-100" aria-label="Close"><FaTimes /></button>
         {children}
       </div>
@@ -134,28 +134,124 @@ export function Modal({ onClose, children, wide = false }) {
   );
 }
 
-/** Shown when Razorpay isn't configured: pay by UPI/bank and admin approves */
-export function ManualPaymentModal({ info, title, onClose }) {
+/** Shown when Razorpay isn't configured: pay by UPI QR, then submit the UTR (+ screenshot) for verification */
+export function ManualPaymentModal({ info, title, onClose, guestEmail = '', onSubmitted }) {
   const { settings } = useSettings();
+  const { student } = useStudent();
+  const upiId = (settings.upiId || '').trim();
+  const payee = (settings.upiName || settings.siteName || '').trim();
+  const amount = Number(info.amount) || 0;
+  const short = String(info.orderId || '').slice(-6).toUpperCase();
+  const note = `${short} ${title}`.replace(/[^\w ₹-]/g, '').slice(0, 40);
+  const upiLink = upiId ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}` : '';
+  const ownQr = settings.upiQrImage ? assetUrl(settings.upiQrImage) : '';
+  const [qr, setQr] = useState('');
+  const [step, setStep] = useState(info.submitted ? 'done' : 'pay');
+  const [utr, setUtr] = useState(info.utr || '');
+  const [proof, setProof] = useState('');
+  const [busy, setBusy] = useState('');
+  const isPhone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const wa = (settings.whatsapp || '').replace(/\D/g, '');
-  const msg = encodeURIComponent(`Hello, I have placed an order for "${title}" (Order ID: ${info.orderId}, Amount: ${inr(info.amount)}). Sharing payment details.`);
+
+  useEffect(() => {
+    if (ownQr || !upiLink) return;
+    import('qrcode').then((QR) => QR.toDataURL(upiLink, { width: 480, margin: 1, errorCorrectionLevel: 'M' })).then(setQr).catch(() => {});
+  }, [upiLink, ownQr]);
+
+  const copy = (t) => navigator.clipboard?.writeText(t).then(() => toast.success('UPI ID copied'));
+  const upload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('image', file);
+    setBusy('upload');
+    try {
+      setProof((await api.post('/student/upload', fd)).data.url);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy('');
+      e.target.value = '';
+    }
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy('submit');
+    try {
+      const body = { utr: utr.trim(), proofImage: proof };
+      if (student) await api.post(`/student/orders/${info.orderId}/payment-proof`, body);
+      else await api.post(`/orders/${info.orderId}/payment-proof`, { utr: body.utr, email: guestEmail });
+      setStep('done');
+      onSubmitted?.({ utr: body.utr });
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy('');
+    }
+  };
+  const waMsg = encodeURIComponent(`Hello, I have paid ${inr(amount)} for "${title}" by UPI.\nOrder: ${short}\nUTR: ${utr}${student ? `\nName: ${student.name}` : ''}`);
+
+  if (step === 'done') {
+    return (
+      <Modal onClose={onClose}>
+        <div className="text-center">
+          <div className="icon-3d mx-auto h-16 w-16 bg-gradient-to-br from-emerald-400 to-teal-600 text-3xl"><FaCheckCircle /></div>
+          <h3 className="mt-4 text-xl">Payment submitted</h3>
+          <p className="mt-2 text-sm text-slate-500">We are verifying your payment{utr && <> (UTR <b className="text-slate-800">{utr}</b>)</>}. Your access will be activated as soon as it is confirmed – usually within a few hours.</p>
+          {wa && <a href={`https://wa.me/${wa}?text=${waMsg}`} target="_blank" rel="noreferrer" className="btn mt-5 w-full bg-[#25D366] text-white hover:bg-[#1ebe5b]"><FaWhatsapp className="text-lg" /> Inform us on WhatsApp</a>}
+          {student && <Link to="/dashboard?tab=orders" className="btn btn-outline mt-3 w-full">View my orders</Link>}
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal onClose={onClose}>
-      <div className="icon-3d mb-4 h-14 w-14 bg-gradient-to-br from-amber-400 to-orange-600 text-2xl">₹</div>
-      <h3 className="text-xl">Complete your payment</h3>
-      <p className="mt-1 text-sm text-slate-500">Your order is reserved. Access will be activated after payment verification.</p>
-      <div className="mt-5 rounded-2xl bg-slate-50 p-4 text-sm">
-        <div className="flex justify-between"><span className="text-slate-500">Course</span><b className="text-right text-slate-900">{title}</b></div>
-        <div className="mt-2 flex justify-between"><span className="text-slate-500">Amount</span><b className="text-slate-900">{inr(info.amount)}</b></div>
-        <div className="mt-2 flex justify-between"><span className="text-slate-500">Order ID</span><code className="text-xs">{String(info.orderId).slice(-8).toUpperCase()}</code></div>
+      <h3 className="pr-8 text-xl">Pay by UPI</h3>
+      <p className="mt-1 line-clamp-2 text-sm text-slate-500">{title}</p>
+      <div className="mt-4 flex items-end justify-between rounded-2xl bg-slate-50 px-4 py-3">
+        <div><div className="text-xs text-slate-500">Amount to pay</div><div className="text-2xl font-extrabold text-slate-900">{inr(amount)}</div></div>
+        <div className="text-right text-xs text-slate-500">Order<div className="font-mono font-bold text-slate-800">{short}</div></div>
       </div>
-      <p className="mt-4 whitespace-pre-line text-sm text-slate-700">{settings.paymentInstructions}</p>
-      {wa && (
-        <a href={`https://wa.me/${wa}?text=${msg}`} target="_blank" rel="noreferrer" className="btn mt-5 w-full bg-[#25D366] text-white hover:bg-[#1ebe5b]">
-          <FaWhatsapp className="text-lg" /> Send payment details on WhatsApp
-        </a>
+
+      {upiId || ownQr ? (
+        <>
+          <div className="mt-4 flex flex-col items-center">
+            {(ownQr || qr) ? (
+              <img src={ownQr || qr} alt="UPI QR code" className="h-56 w-56 rounded-2xl border border-slate-200 bg-white object-contain p-2 sm:h-60 sm:w-60" />
+            ) : <div className="h-56 w-56 animate-pulse rounded-2xl bg-slate-100" />}
+            <p className="mt-2 text-center text-xs text-slate-500">
+              Scan with any UPI app – Google Pay, PhonePe, Paytm, BHIM
+              {ownQr && <><br /><b className="text-amber-700">Enter the amount {inr(amount)} while paying</b></>}
+            </p>
+          </div>
+          {upiId && (
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate"><span className="text-slate-500">UPI ID: </span><b className="text-slate-900">{upiId}</b></span>
+              <button type="button" onClick={() => copy(upiId)} className="shrink-0 text-xs font-semibold text-brand-600">Copy</button>
+            </div>
+          )}
+          {upiLink && isPhone && <a href={upiLink} className="btn btn-accent mt-3 w-full py-3.5">Pay {inr(amount)} with UPI app</a>}
+        </>
+      ) : (
+        <p className="mt-4 whitespace-pre-line rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{settings.paymentInstructions || 'Please contact us for payment details.'}</p>
       )}
-      <Link to="/dashboard" className="btn btn-outline mt-3 w-full">Go to my dashboard</Link>
+
+      <form onSubmit={submit} className="mt-5 border-t border-dashed border-slate-200 pt-4">
+        <div className="text-sm font-semibold text-slate-800">After paying, enter the transaction details</div>
+        <input className="input mt-2 font-mono" required inputMode="text" maxLength={30} placeholder="UTR / UPI transaction ID (12 digits)" value={utr} onChange={(e) => setUtr(e.target.value.replace(/\s/g, ''))} />
+        <p className="mt-1 text-[11px] text-slate-400">Find it in your UPI app under the payment details (also called UPI Ref No.).</p>
+        {student && (
+          <div className="mt-3 flex items-center gap-3">
+            <label className="btn btn-outline btn-sm cursor-pointer">
+              {busy === 'upload' ? 'Uploading…' : proof ? 'Change screenshot' : 'Add payment screenshot'}
+              <input type="file" accept="image/*" className="hidden" onChange={upload} disabled={busy === 'upload'} />
+            </label>
+            {proof ? <img src={assetUrl(proof)} alt="" className="h-12 w-12 rounded-lg border object-cover" /> : <span className="text-xs text-slate-400">optional, helps us verify faster</span>}
+          </div>
+        )}
+        <button disabled={!!busy} className="btn btn-primary mt-4 w-full py-3.5">{busy === 'submit' ? 'Submitting…' : 'I have paid – submit for verification'}</button>
+      </form>
     </Modal>
   );
 }
@@ -190,7 +286,7 @@ export function PurchaseButton({ kind, item, className = '', label }) {
         setState({ enrolled: true, pending: false });
         nav(goTo);
       } else if (r.status === 'manual') {
-        setState({ enrolled: false, pending: true, pendingOrder: { orderId: r.orderId, amount: r.amount } });
+        setState({ enrolled: false, pending: true, pendingOrder: { orderId: r.orderId, amount: r.amount, submitted: false } });
         setManual(r);
       }
     } catch (e) {
@@ -205,7 +301,7 @@ export function PurchaseButton({ kind, item, className = '', label }) {
     : state.enrolled
       ? kind === 'course' ? 'Go to Course →' : 'Go to My Classes →'
       : state.pending
-        ? 'Payment pending – view details'
+        ? state.pendingOrder?.submitted ? 'Payment under verification' : 'Complete payment'
         : busy
           ? 'Please wait...'
           : label || (item.price > 0 ? `Enroll Now – ${inr(item.price)}` : 'Enroll for Free');
@@ -219,7 +315,10 @@ export function PurchaseButton({ kind, item, className = '', label }) {
       >
         {text}
       </button>
-      {manual && <ManualPaymentModal info={manual} title={item.title} onClose={() => setManual(null)} />}
+      {manual && (
+        <ManualPaymentModal info={manual} title={item.title} onClose={() => setManual(null)}
+          onSubmitted={({ utr }) => setState((x) => ({ ...x, pendingOrder: { ...x.pendingOrder, submitted: true, utr } }))} />
+      )}
     </>
   );
 }

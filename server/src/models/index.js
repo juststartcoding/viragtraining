@@ -111,7 +111,10 @@ const settingSchema = new Schema(
     mapEmbedUrl: str,
     workingHours: str,
     showCourseFees: { type: Boolean, default: false }, // classroom course fees on the public site
-    certificatePrefix: { ...str, default: 'VTS' }, // training certificate numbers: VTS/2026/0001
+    certificatePrefix: { ...str, default: 'VTS' },
+    upiId: str, // e.g. yourname@okhdfcbank – QR with amount is generated from this
+    upiName: str, // payee name shown in the UPI app
+    upiQrImage: str, // optional: your own printed/merchant QR image // training certificate numbers: VTS/2026/0001
     // SEO & analytics (rendered into every page's <head> by server/src/seo.js)
     seoImage: str, // default share image (1200×630) for WhatsApp/Facebook previews
     googleVerification: str, // Search Console HTML-tag code (content="…")

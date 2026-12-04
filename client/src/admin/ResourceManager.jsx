@@ -100,7 +100,7 @@ export default function ResourceManager() {
 
       <div className="card overflow-x-auto">
         {loading ? <Loader className="py-16" /> : (
-          <table className="w-full text-left text-sm">
+          <table className="mtable w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 {config.columns.map((c) => <th key={c.key} className="px-4 py-3 font-semibold">{c.label}</th>)}

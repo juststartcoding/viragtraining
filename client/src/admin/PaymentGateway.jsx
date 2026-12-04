@@ -4,6 +4,7 @@ import { FaShieldAlt, FaPlug, FaSave, FaCopy, FaTrash, FaExternalLinkAlt, FaChec
 import { api, errMsg } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { Loader } from '../components/ui';
+import UpiSettings from './UpiSettings';
 
 const MODE = {
   live: ['LIVE – real payments', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
@@ -80,8 +81,8 @@ export default function PaymentGateway() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="text-2xl">Payment Gateway</h1>
-      <p className="text-sm text-slate-500">Razorpay keys for online payments – live batches, online courses and paid webinars (UPI, cards, net banking, wallets).</p>
+      <h1 className="text-2xl">Payments</h1>
+      <p className="text-sm text-slate-500">How students pay for live batches, online courses and paid webinars: UPI QR (no gateway needed) or Razorpay (automatic).</p>
 
       <div className={`mt-5 flex flex-wrap items-center gap-3 rounded-2xl border p-4 ${modeCls}`}>
         <FaShieldAlt className="text-xl" />
@@ -96,6 +97,10 @@ export default function PaymentGateway() {
           </div>
         </div>
       </div>
+      <UpiSettings />
+
+      <h2 className="mt-10 text-lg text-slate-500">Online payment gateway (optional)</h2>
+
       {d.unreadable && (
         <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">The saved Key Secret can no longer be read (the server secret changed). Please enter the Key Secret again and save.</p>
       )}

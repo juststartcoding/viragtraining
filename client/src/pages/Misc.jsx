@@ -146,7 +146,7 @@ export function Contact() {
               const body = (
                 <div className="card card-hover flex items-start gap-4 p-5">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xl text-brand-600"><I /></span>
-                  <div><div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div><div className="mt-0.5 break-words font-semibold text-slate-900">{value}</div></div>
+                  <div className="min-w-0"><div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div><div className="mt-0.5 font-semibold text-slate-900 [overflow-wrap:anywhere]">{value}</div></div>
                 </div>
               );
               return href ? <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="block">{body}</a> : <div key={label}>{body}</div>;

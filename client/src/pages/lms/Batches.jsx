@@ -71,7 +71,7 @@ export function BatchLanding() {
               {b.thumbnail ? (
                 <FitImage src={b.thumbnail} alt={b.title} lazy={false} className="aspect-video w-full rounded-2xl" />
               ) : (
-                <div className="grid-lines flex aspect-video items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-800"><FaChalkboardTeacher className="text-6xl text-white/90" /></div>
+                <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-800"><div className="grid-lines absolute inset-0 opacity-40" /><FaChalkboardTeacher className="relative text-6xl text-white/90" /></div>
               )}
               <div className="p-4">
                 <PriceTag price={b.price} mrp={b.mrp} />
