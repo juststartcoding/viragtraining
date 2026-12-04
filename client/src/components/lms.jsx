@@ -410,3 +410,13 @@ export function WebinarCard({ w }) {
     </Tilt>
   );
 }
+
+/** "Join WhatsApp group" button – the link is only sent to enrolled students */
+export function WhatsAppGroupButton({ href, className = '', label = 'Join WhatsApp group' }) {
+  if (!href) return null;
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={`btn btn-sm bg-green-600 text-white hover:bg-green-700 ${className}`}>
+      <FaWhatsapp /> {label}
+    </a>
+  );
+}

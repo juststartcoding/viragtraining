@@ -58,6 +58,7 @@ function Success({ data, w }) {
         <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">The joining link will be shared with you before the webinar.</p>
       )}
       <div className="mt-5 grid gap-3">
+        {data.whatsappGroup && <a href={data.whatsappGroup} target="_blank" rel="noreferrer" className="btn bg-green-600 text-white hover:bg-green-700"><FaWhatsapp /> Join the WhatsApp group</a>}
         <a href={googleCalendarUrl({ title: info.title, startsAt: info.startsAt, durationMins: info.durationMins, details: data.joinLink ? `Join: ${data.joinLink}` : '' })} target="_blank" rel="noreferrer" className="btn btn-outline"><FaGoogle /> Add to Google Calendar</a>
         <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noreferrer" className="btn bg-[#25D366] text-white hover:bg-[#1ebe5b]"><FaWhatsapp /> Invite friends on WhatsApp</a>
       </div>

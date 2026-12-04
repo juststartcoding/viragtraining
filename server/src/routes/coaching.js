@@ -64,6 +64,7 @@ const batchFields = (b = {}) => {
   if (b.name !== undefined) out.name = s(b.name, 120);
   for (const k of ['trainer', 'room']) if (b[k] !== undefined) out[k] = s(b[k], 100);
   if (b.notes !== undefined) out.notes = s(b.notes, 1000);
+  if (b.whatsappGroup !== undefined) out.whatsappGroup = s(b.whatsappGroup, 300);
   for (const k of ['startTime', 'endTime']) if (b[k] !== undefined) out[k] = TIME_RX.test(b[k]) ? b[k] : '';
   for (const k of ['startDate', 'endDate']) if (b[k] !== undefined) out[k] = toDate(b[k]);
   if (Array.isArray(b.days)) out.days = WEEKDAYS.filter((d) => b.days.includes(d));
@@ -418,7 +419,7 @@ router.get(
   '/student/coaching',
   protectStudent,
   asyncHandler(async (req, res) => {
-    const list = await Admission.find({ user: req.user._id, status: { $in: ACTIVE } }).populate('batch').populate('course', 'title').lean();
+    const list = await Admission.find({ user: req.user._id, status: { $in: ACTIVE } }).populate('batch').populate('course', 'title whatsappGroup').lean();
     const out = [];
     for (const a of list) {
       const sheets = a.batch ? await Attendance.find({ batch: a.batch._id, 'records.admission': a._id }).sort({ date: -1 }).lean() : [];
@@ -430,6 +431,7 @@ router.get(
         _id: a._id,
         course: a.course?.title || a.courseTitle,
         enrollmentNo: a.enrollmentNo,
+        whatsappGroup: a.batch?.whatsappGroup || a.course?.whatsappGroup || '',
         batch: a.batch && { name: a.batch.name, days: a.batch.days, startTime: a.batch.startTime, endTime: a.batch.endTime, trainer: a.batch.trainer, room: a.batch.room },
         attendance: { ...c, pct: c.P + c.A ? Math.round((c.P / (c.P + c.A)) * 100) : null, recent: recs.slice(0, 40) },
         fees: { ...feeStatus(a, payments.length ? payments.reduce((n, p) => n + p.amount, 0) : a.feePaid || 0), feeTotal: a.feeTotal, discount: a.discount, installments: a.installments, payments },

@@ -14,7 +14,7 @@ export const timing = (b) => [b.days?.length === 7 ? 'Daily' : b.days?.join(', '
 
 function BatchForm({ batch, courses, onClose, onSaved }) {
   const [f, setF] = useState({
-    name: batch?.name || '', course: batch?.course?._id || batch?.course || courses[0]?._id || '', trainer: batch?.trainer || '', room: batch?.room || '',
+    name: batch?.name || '', course: batch?.course?._id || batch?.course || courses[0]?._id || '', trainer: batch?.trainer || '', room: batch?.room || '', whatsappGroup: batch?.whatsappGroup || '',
     days: batch?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], startTime: batch?.startTime || '18:00', endTime: batch?.endTime || '20:00',
     startDate: day(batch?.startDate), endDate: day(batch?.endDate), capacity: batch?.capacity || 0, status: batch?.status || 'running', notes: batch?.notes || '',
   });
@@ -67,6 +67,7 @@ function BatchForm({ batch, courses, onClose, onSaved }) {
               <select className="input" value={f.status} onChange={set('status')}><option value="upcoming">Upcoming</option><option value="running">Running</option><option value="completed">Completed</option></select>
             </label>
           </div>
+          <label className="block"><span className="label">WhatsApp group link (students see it in their dashboard + admission email)</span><input type="url" className="input" placeholder="https://chat.whatsapp.com/…" value={f.whatsappGroup} onChange={set('whatsappGroup')} /></label>
           <label className="block"><span className="label">Notes</span><textarea className="input" rows={3} value={f.notes} onChange={set('notes')} /></label>
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
@@ -121,6 +122,7 @@ export function BatchesAdmin() {
                 {(b.trainer || b.room) && <div className="flex items-center gap-2"><FaChalkboardTeacher className="text-slate-400" /> {[b.trainer, b.room && `Room ${b.room}`].filter(Boolean).join(' · ')}</div>}
                 {b.startDate && <div className="flex items-center gap-2"><FaCalendarAlt className="text-slate-400" /> {fmtDate(b.startDate)} – {b.endDate ? fmtDate(b.endDate) : 'ongoing'}</div>}
                 <div className="flex items-center gap-2"><FaUsers className="text-slate-400" /> {b.students}{b.capacity ? ` / ${b.capacity}` : ''} students</div>
+                {b.whatsappGroup && <a href={b.whatsappGroup} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-green-700 hover:underline"><FaWhatsapp /> WhatsApp group</a>}
               </div>
               {b.classToday && (
                 <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${b.attendanceToday ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>

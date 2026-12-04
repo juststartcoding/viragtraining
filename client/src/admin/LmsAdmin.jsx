@@ -415,6 +415,14 @@ function StudentDetail({ id, onClose }) {
     await api.patch(`/admin/enrollments/${e._id}`, { status: e.status === 'active' ? 'revoked' : 'active' });
     reload();
   };
+  const resend = async (e) => {
+    try {
+      await api.post(`/admin/enrollments/${e._id}/resend-email`);
+      toast.success(`Email sent to ${user.email}`);
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
   const update = async (patch, msg) => {
     try {
       await api.put(`/admin/students/${user._id}`, patch);
@@ -461,7 +469,10 @@ function StudentDetail({ id, onClose }) {
                 {e.kind === 'course' && e.course && <span className="ml-2 text-xs text-slate-500">{e.completedLessons.length}/{e.course.lessonsCount} lessons{e.completedAt ? ' · ✅ completed' : ''}</span>}
                 <span className="ml-2 text-xs text-slate-400">via {e.source}</span>
               </div>
-              <button onClick={() => toggle(e)} className="btn btn-outline btn-sm">{e.status === 'active' ? 'Revoke' : 'Restore'}</button>
+              <div className="flex shrink-0 gap-1">
+                {e.status === 'active' && <button onClick={() => resend(e)} className="btn btn-outline btn-sm" title="Email login details + WhatsApp group again">Resend email</button>}
+                <button onClick={() => toggle(e)} className="btn btn-outline btn-sm">{e.status === 'active' ? 'Revoke' : 'Restore'}</button>
+              </div>
             </li>
           ))}
           {!enrollments.length && <li className="p-4 text-center text-sm text-slate-400">No online course or batch enrollments</li>}

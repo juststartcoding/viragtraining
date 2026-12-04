@@ -34,6 +34,7 @@ const admissionSchema = new Schema(
     installments: { type: [{ dueDate: { type: Date, required: true }, amount: { type: Number, required: true, min: 0 }, note: { type: String, trim: true, default: '' } }], default: [] },
     notes: str(2000), // internal, never shown to the student
     certificate: { type: Schema.Types.ObjectId, ref: 'TrainingCertificate', default: null },
+    mailedAt: { type: Date, default: null }, // admission-confirmed email sent
   },
   { timestamps: true }
 );

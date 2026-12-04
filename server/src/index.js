@@ -13,6 +13,7 @@ import { errorHandler } from './middleware/error.js';
 import { Admin } from './models/index.js';
 import { seoRouter, renderPage } from './seo.js';
 import { loadPaymentSettings } from './utils/payments.js';
+import { loadMailSettings } from './utils/mailer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -59,6 +60,7 @@ if (!process.env.JWT_SECRET) {
 connectDB()
   .then(ensureAdmin)
   .then(loadPaymentSettings) // Razorpay keys saved in Admin → Payment Gateway
+  .then(loadMailSettings) // SMTP account saved in Admin → Email
   // In production set HOST=127.0.0.1 so the app is reachable only through the web server (OpenLiteSpeed/Nginx) proxy
   .then(() => app.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Server running on http://${process.env.HOST || 'localhost'}:${PORT}`)))
   .catch((err) => {

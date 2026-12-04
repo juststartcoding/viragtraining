@@ -7,6 +7,7 @@ import { Course, Setting } from '../models/index.js';
 import { protect } from '../middleware/auth.js';
 import { protectStudent } from './lms.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
+import { seal } from '../utils/secretBox.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -44,7 +45,7 @@ async function findOrCreateStudent({ name, email, phone, password }) {
   let user = await User.findOne({ email: em });
   if (user) return { user, created: false };
   const pw = password && String(password).length >= 6 ? String(password) : tempPassword();
-  user = await User.create({ name: s(name, 100) || em, email: em, phone: s(phone, 20), password: pw });
+  user = await User.create({ name: s(name, 100) || em, email: em, phone: s(phone, 20), password: pw, tempPassEnc: seal(pw) });
   return { user, created: true, password: pw };
 }
 

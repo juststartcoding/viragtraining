@@ -3,6 +3,7 @@ import { Enrollment, Order, WebinarRegistration } from '../models/lms.js';
 import { PaymentSettings } from '../models/paymentSettings.js';
 import { HttpError } from './helpers.js';
 import { open } from './secretBox.js';
+import { notifyEnrollment, notifyWebinar } from './notify.js';
 
 /* ------------------------------------------------------------------
  * Razorpay credentials: Admin → Payment Gateway (stored encrypted in the
@@ -90,7 +91,7 @@ export async function fulfillOrder(order) {
     await order.save();
   }
   if (order.kind === 'course' || order.kind === 'batch') {
-    await Enrollment.findOneAndUpdate(
+    const e = await Enrollment.findOneAndUpdate(
       { user: order.user, [order.kind]: order.refId },
       {
         $set: { status: 'active', kind: order.kind, order: order._id },
@@ -98,8 +99,9 @@ export async function fulfillOrder(order) {
       },
       { upsert: true, new: true }
     );
+    notifyEnrollment(e?._id);
   } else if (order.kind === 'webinar') {
-    await WebinarRegistration.findOneAndUpdate(
+    const reg = await WebinarRegistration.findOneAndUpdate(
       { webinar: order.refId, email: order.guest.email },
       {
         $set: { paid: true, amount: order.amount, order: order._id, name: order.guest.name, phone: order.guest.phone },
@@ -107,6 +109,7 @@ export async function fulfillOrder(order) {
       },
       { upsert: true, new: true }
     );
+    notifyWebinar(reg?._id);
   }
   return order;
 }

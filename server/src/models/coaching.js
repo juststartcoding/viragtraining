@@ -12,6 +12,7 @@ const classBatchSchema = new Schema(
     course: { type: Schema.Types.ObjectId, ref: 'Course', required: true, index: true },
     trainer: str(100),
     room: str(60),
+    whatsappGroup: { type: String, trim: true, default: '', maxlength: 300, match: [/^(https:\/\/\S+)?$/, 'WhatsApp group link must be a full https:// link'] }, // WhatsApp group invite link for this batch's students
     days: { type: [String], enum: WEEKDAYS, default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] },
     startTime: str(5), // "18:00"
     endTime: str(5),

@@ -10,6 +10,8 @@ import { Course, Setting, Enquiry } from '../models/index.js';
 import { protect } from '../middleware/auth.js';
 import { protectStudent } from './lms.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
+import { seal } from '../utils/secretBox.js';
+import { notifyAdmission, resendAdmission } from '../utils/notify.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -65,11 +67,21 @@ router.get(
   protectStudent,
   asyncHandler(async (req, res) => {
     const list = await Admission.find({ user: req.user._id, status: { $ne: 'cancelled' } })
-      .populate('course', 'title slug icon image duration')
+      .populate('course', 'title slug icon image duration whatsappGroup')
+      .populate('batch', 'whatsappGroup')
       .populate('certificate', 'status')
       .sort({ createdAt: -1 })
       .lean();
-    res.json(list.map((a) => ({ ...studentView(a), certificateReleased: a.certificate?.status === 'released' })));
+    res.json(
+      list.map(({ course, batch, ...a }) => ({
+        ...studentView(a),
+        batch: batch?._id || null,
+        course: course && { ...course, whatsappGroup: undefined },
+        // group link only once the admission is confirmed
+        whatsappGroup: ['confirmed', 'completed'].includes(a.status) ? batch?.whatsappGroup || course?.whatsappGroup || '' : '',
+        certificateReleased: a.certificate?.status === 'released',
+      }))
+    );
   })
 );
 
@@ -121,7 +133,7 @@ async function createAdmission(b, source = 'admin') {
     user = await User.findOne({ email });
     if (!user) {
       const password = b.newStudent?.password?.length >= 6 ? String(b.newStudent.password) : crypto.randomBytes(6).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
-      user = await User.create({ name: s(b.newStudent?.name, 100) || email, email, phone: s(b.newStudent?.phone, 20), password });
+      user = await User.create({ name: s(b.newStudent?.name, 100) || email, email, phone: s(b.newStudent?.phone, 20), password, tempPassEnc: seal(password) });
       account = { name: user.name, email, phone: user.phone, password };
     }
   }
@@ -133,6 +145,9 @@ async function createAdmission(b, source = 'admin') {
   if (a.feePaid > 0) {
     await FeePayment.create({ admission: a._id, user: user._id, receiptNo: await nextReceiptNo(await prefix()), amount: a.feePaid, mode: 'Cash', date: a.admissionDate || new Date(), note: 'Paid at admission' });
   }
+  // login details + WhatsApp group by email (pending admissions get it once confirmed)
+  if (a.status === 'confirmed' && b.sendEmail !== false) notifyAdmission(a._id);
+  else if (b.sendEmail === false) await Admission.updateOne({ _id: a._id }, { $set: { mailedAt: new Date() } });
   return { admission: a, account };
 }
 
@@ -204,9 +219,21 @@ admin.put(
   asyncHandler(async (req, res) => {
     const a = await Admission.findById(oid(req.params.id));
     if (!a) throw new HttpError(404, 'Admission not found');
+    const wasConfirmed = a.status === 'confirmed';
     await applyAdminFields(a, req.body || {});
     await a.save();
+    if (!wasConfirmed && a.status === 'confirmed' && req.body?.sendEmail !== false) notifyAdmission(a._id);
     res.json(a);
+  })
+);
+
+/* Send the admission email (login + WhatsApp group) again */
+admin.post(
+  '/admissions/:id/resend-email',
+  asyncHandler(async (req, res) => {
+    const r = await resendAdmission(oid(req.params.id));
+    if (!r?.ok) throw new HttpError(400, r?.skipped ? 'Email is not set up yet (Admin → Email settings)' : `Email failed: ${r?.error || 'unknown error'}`);
+    res.json({ message: 'Email sent' });
   })
 );
 

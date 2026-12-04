@@ -11,7 +11,7 @@ import { fmtDateTime, fmtDate, inr, googleCalendarUrl } from '../../lib/format';
 import { Seo, Loader, FitImage } from '../../components/ui';
 import MyCertificates from './MyCertificates';
 import MyAdmissions from './MyAdmissions';
-import { ManualPaymentModal } from '../../components/lms';
+import { ManualPaymentModal, WhatsAppGroupButton } from '../../components/lms';
 
 const TABS = [
   { id: 'courses', label: 'My Courses', icon: FaBookOpen },
@@ -48,7 +48,8 @@ function Courses({ items }) {
               <div className="mb-1.5 flex justify-between text-xs text-slate-500"><span>{e.completed}/{e.lessonsCount} lessons</span><b className="text-slate-800">{e.progress}%</b></div>
               <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-emerald-500 transition-all" style={{ width: `${e.progress}%` }} /></div>
             </div>
-            <div className="mt-5 flex gap-2 pt-1">
+            <WhatsAppGroupButton href={e.course.whatsappGroup} className="mt-4 w-full" />
+            <div className="mt-3 flex gap-2 pt-1">
               <Link to={`/learn/${e.course.slug}/watch`} className="btn btn-primary btn-sm flex-1">{e.progress > 0 ? 'Continue' : 'Start'} learning</Link>
               {e.completedAt && e.course.certificate && (
                 <Link to={`/certificate/${e.enrollmentId}`} className="btn btn-sm bg-amber-50 text-amber-700 hover:bg-amber-100"><FaCertificate /> Certificate</Link>
@@ -116,9 +117,10 @@ function Classes({ data }) {
     <div className="space-y-8">
       <div className="grid gap-4 md:grid-cols-2">
         {data.batches.map((b) => (
-          <div key={b._id} className="card flex items-center gap-4 p-5">
+          <div key={b._id} className="card flex flex-wrap items-center gap-4 p-5">
             <span className="icon-3d h-12 w-12 shrink-0 bg-gradient-to-br from-emerald-500 to-teal-700"><FaUsers /></span>
-            <div><div className="font-semibold text-slate-900">{b.title}</div><div className="text-xs text-slate-500">{b.schedule} · {b.platform}</div></div>
+            <div className="min-w-0 flex-1"><div className="font-semibold text-slate-900">{b.title}</div><div className="text-xs text-slate-500">{[b.schedule, b.platform].filter(Boolean).join(' · ')}</div></div>
+            <WhatsAppGroupButton href={b.whatsappGroup} className="w-full sm:w-auto" />
           </div>
         ))}
       </div>
@@ -149,6 +151,7 @@ function Webinars({ items }) {
           </div>
           {w.joinLink && <a href={w.joinLink} target="_blank" rel="noreferrer" className="btn btn-accent btn-sm"><FaExternalLinkAlt /> Join link</a>}
           {w.replayUrl && <a href={w.replayUrl} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm"><FaPlayCircle /> Replay</a>}
+          <WhatsAppGroupButton href={w.whatsappGroup} label="WhatsApp group" />
         </div>
       ))}
     </div>

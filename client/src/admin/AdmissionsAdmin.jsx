@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { FaPlus, FaSearch, FaEdit, FaTrash, FaCheck, FaAward, FaWhatsapp, FaTimes, FaCopy, FaPhoneAlt, FaRupeeSign } from 'react-icons/fa';
+import { FaPlus, FaSearch, FaEdit, FaTrash, FaCheck, FaAward, FaWhatsapp, FaTimes, FaCopy, FaPhoneAlt, FaRupeeSign, FaEnvelope } from 'react-icons/fa';
 import FeeDrawer from './coaching/FeeDrawer';
 import { api, useApi, errMsg } from '../lib/api';
 import { fmtDate, rupees } from '../lib/format';
@@ -143,7 +143,7 @@ function AddAdmission({ courses, onClose, onSaved }) {
     const msg = `Hello ${account.name}, welcome to ${settings.siteName}! Your student login:\n${location.origin}/login\nEmail: ${account.email}\nPassword: ${account.password}`;
     return (
       <Drawer title="Student account created" onClose={onSaved} footer={<button onClick={onSaved} className="btn btn-primary">Done</button>}>
-        <p className="text-sm text-slate-600">Share these login details with the student. The password is shown only once.</p>
+        <p className="text-sm text-slate-600">The password is shown only once. If email is set up, the student also gets these details by email once the admission is confirmed.</p>
         <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm">{msg}</pre>
         <div className="flex gap-2">
           <button onClick={() => navigator.clipboard.writeText(msg).then(() => toast.success('Copied'))} className="btn btn-outline"><FaCopy /> Copy</button>
@@ -225,6 +225,14 @@ export default function AdmissionsAdmin() {
       toast.error(errMsg(e));
     }
   };
+  const resend = async (a) => {
+    try {
+      await api.post(`/admin/admissions/${a._id}/resend-email`);
+      toast.success(`Email sent to ${a.user?.email || 'the student'}`);
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
   const remove = async (a) => {
     if (!confirm(`Delete the admission of ${a.user?.name} for ${a.courseTitle}?`)) return;
     await api.delete(`/admin/admissions/${a._id}`);
@@ -278,6 +286,7 @@ export default function AdmissionsAdmin() {
                         {a.status === 'pending' && <button onClick={() => quick(a, { status: 'confirmed' }, 'Admission confirmed')} className="btn btn-primary btn-sm"><FaCheck /> Confirm</button>}
                         {['confirmed', 'completed'].includes(a.status) && !a.certificate && <button onClick={() => issueCertificate(a)} className="btn btn-outline btn-sm" title="Create certificate"><FaAward /> Certificate</button>}
                         {a.user?.phone && <a href={wa(a.user.phone, `Hello ${a.user.name}, regarding your admission for ${a.courseTitle}`)} target="_blank" rel="noreferrer" className="rounded-lg p-2 text-green-600 hover:bg-green-50" aria-label="WhatsApp"><FaWhatsapp /></a>}
+                        {['confirmed', 'completed'].includes(a.status) && <button onClick={() => resend(a)} className="rounded-lg p-2 text-sky-600 hover:bg-sky-50" title="Email login details + WhatsApp group"><FaEnvelope /></button>}
                         {['confirmed', 'completed'].includes(a.status) && <button onClick={() => setFee(a._id)} className="btn btn-outline btn-sm" title="Fees & receipts"><FaRupeeSign /> Fees</button>}
                         <button onClick={() => setEditing(a)} className="rounded-lg p-2 text-brand-600 hover:bg-brand-50" title="Edit"><FaEdit /></button>
                         <button onClick={() => remove(a)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" title="Delete"><FaTrash /></button>

@@ -6,6 +6,7 @@ import { api, useApi, errMsg } from '../../lib/api';
 import { fmtDate, rupees } from '../../lib/format';
 import { printReceipt, openReceiptWindow } from '../../lib/receipt';
 import Icon from '../../components/Icon';
+import { WhatsAppGroupButton } from '../../components/lms';
 
 const STATUS = {
   pending: ['Application received', 'bg-amber-50 text-amber-700'],
@@ -141,7 +142,10 @@ export default function MyAdmissions() {
                     {(a.batchName || a.preferredBatch) && <div>Batch: {a.batchName || `${a.preferredBatch} (preferred)`}{a.mode && ` · ${a.mode}`}</div>}
                     {a.status === 'pending' && <div>Applied on {fmtDate(a.createdAt)} – our team will contact you soon.</div>}
                   </div>
-                  {a.certificateReleased && <Link to="/dashboard?tab=certificates" className="btn btn-sm mt-3 bg-amber-50 text-amber-700 hover:bg-amber-100"><FaAward /> View certificate</Link>}
+                  <div className="flex flex-wrap gap-2">
+                    <WhatsAppGroupButton href={a.whatsappGroup} className="mt-3" />
+                    {a.certificateReleased && <Link to="/dashboard?tab=certificates" className="btn btn-sm mt-3 bg-amber-50 text-amber-700 hover:bg-amber-100"><FaAward /> View certificate</Link>}
+                  </div>
                 </div>
               </div>
               {byId[a._id] && <Details c={byId[a._id]} />}

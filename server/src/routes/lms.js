@@ -11,6 +11,7 @@ import { PaymentSettings } from '../models/paymentSettings.js';
 import { studentImageUpload } from './upload.js';
 import { seal } from '../utils/secretBox.js';
 import { baseUrl } from '../seo.js';
+import { notifyEnrollment, notifyWebinar, resendEnrollment } from '../utils/notify.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -28,6 +29,7 @@ const courseStats = (c) => {
 /** Hide paid lesson content from the public; keep free previews playable */
 function publicCourse(c, { list }) {
   const out = { ...c, ...courseStats(c) };
+  delete out.whatsappGroup; // only for enrolled students
   if (list) {
     delete out.sections;
     delete out.faqs;
@@ -49,13 +51,13 @@ function publicCourse(c, { list }) {
 }
 
 async function publicBatch(b) {
-  const { meetingLink, ...rest } = b;
+  const { meetingLink, whatsappGroup, ...rest } = b;
   const enrolled = await Enrollment.countDocuments({ batch: b._id, status: 'active' });
   return { ...rest, enrolledCount: enrolled, seatsLeft: b.capacity ? Math.max(b.capacity - enrolled, 0) : null };
 }
 
 async function publicWebinar(w) {
-  const { joinLink, replayUrl, ...rest } = w;
+  const { joinLink, replayUrl, whatsappGroup, ...rest } = w;
   const registered = await WebinarRegistration.countDocuments({ webinar: w._id, status: { $ne: 'cancelled' } });
   return { ...rest, registeredCount: registered, seatsLeft: w.seats ? Math.max(w.seats - registered, 0) : null, hasReplay: !!replayUrl };
 }
@@ -114,6 +116,7 @@ router.post(
     const user = await User.findOne({ email }).select('+password');
     if (!user || !(await user.matchPassword(String(req.body?.password || '')))) throw new HttpError(401, 'Invalid email or password');
     if (!user.active) throw new HttpError(403, 'Your account is disabled. Please contact us.');
+    await User.updateOne({ _id: user._id, tempPassEnc: { $gt: '' } }, { $set: { tempPassEnc: '' } }); // they know it now
     res.json({ token: signStudent(user._id), user: studentDto(user) });
   })
 );
@@ -152,8 +155,8 @@ router.get(
   asyncHandler(async (req, res) => {
     const uid = req.user._id;
     const enrollments = await Enrollment.find({ user: uid, status: 'active' })
-      .populate('course', 'title slug thumbnail sections instructor certificate')
-      .populate('batch', 'title slug thumbnail schedule startDate status platform trainer')
+      .populate('course', 'title slug thumbnail sections instructor certificate whatsappGroup')
+      .populate('batch', 'title slug thumbnail schedule startDate status platform trainer whatsappGroup')
       .lean();
 
     const courses = enrollments
@@ -163,7 +166,7 @@ router.get(
         const done = e.completedLessons.length;
         return {
           enrollmentId: e._id,
-          course: { _id: e.course._id, title: e.course.title, slug: e.course.slug, thumbnail: e.course.thumbnail, instructor: e.course.instructor, certificate: e.course.certificate },
+          course: { _id: e.course._id, title: e.course.title, slug: e.course.slug, thumbnail: e.course.thumbnail, instructor: e.course.instructor, certificate: e.course.certificate, whatsappGroup: e.course.whatsappGroup },
           lessonsCount,
           completed: done,
           progress: lessonsCount ? Math.round((Math.min(done, lessonsCount) / lessonsCount) * 100) : 0,
@@ -180,7 +183,7 @@ router.get(
     const past = sessions.filter((x) => new Date(x.startsAt).getTime() + x.durationMins * 60000 < now).reverse().map(strip);
 
     const webinars = await WebinarRegistration.find({ $or: [{ user: uid }, { email: req.user.email }], status: { $ne: 'cancelled' } })
-      .populate('webinar', 'title slug startsAt durationMins platform joinLink replayUrl banner price')
+      .populate('webinar', 'title slug startsAt durationMins platform joinLink replayUrl banner price whatsappGroup')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -201,7 +204,7 @@ router.get(
             _id: w._id,
             status: w.status,
             paid: w.paid,
-            webinar: { ...w.webinar, joinLink: canSee && end >= now ? w.webinar.joinLink : '', replayUrl: canSee ? w.webinar.replayUrl : '' },
+            webinar: { ...w.webinar, joinLink: canSee && end >= now ? w.webinar.joinLink : '', replayUrl: canSee ? w.webinar.replayUrl : '', whatsappGroup: canSee ? w.webinar.whatsappGroup : '' },
           };
         }),
       orders,
@@ -326,7 +329,7 @@ router.post(
     const info = { title: w.title, startsAt: w.startsAt, durationMins: w.durationMins, platform: w.platform };
     const existing = await WebinarRegistration.findOne({ webinar: w._id, email });
     const free = !w.price;
-    if (existing && (free || existing.paid)) return res.json({ registered: true, already: true, joinLink: w.joinLink, webinar: info });
+    if (existing && (free || existing.paid)) return res.json({ registered: true, already: true, joinLink: w.joinLink, whatsappGroup: w.whatsappGroup, webinar: info });
 
     if (w.seats) {
       const count = await WebinarRegistration.countDocuments({ webinar: w._id, status: { $ne: 'cancelled' } });
@@ -334,8 +337,9 @@ router.post(
     }
 
     if (free) {
-      await WebinarRegistration.create({ webinar: w._id, name, email, phone, city });
-      return res.status(201).json({ registered: true, joinLink: w.joinLink, webinar: info });
+      const reg = await WebinarRegistration.create({ webinar: w._id, name, email, phone, city });
+      notifyWebinar(reg._id);
+      return res.status(201).json({ registered: true, joinLink: w.joinLink, whatsappGroup: w.whatsappGroup, webinar: info });
     }
     // Paid webinar: keep a lead record, then start payment
     if (!existing) await WebinarRegistration.create({ webinar: w._id, name, email, phone, city, paid: false });
@@ -356,7 +360,7 @@ router.post(
     const out = { success: true, kind: order.kind };
     if (order.kind === 'webinar') {
       const w = await Webinar.findById(order.refId).lean();
-      Object.assign(out, { joinLink: w?.joinLink, webinar: w && { title: w.title, startsAt: w.startsAt, durationMins: w.durationMins, platform: w.platform } });
+      Object.assign(out, { joinLink: w?.joinLink, whatsappGroup: w?.whatsappGroup, webinar: w && { title: w.title, startsAt: w.startsAt, durationMins: w.durationMins, platform: w.platform } });
     }
     res.json(out);
   })
@@ -485,7 +489,7 @@ admin.post(
     if (await User.exists({ email })) throw new HttpError(409, 'Student with this email already exists');
     const password = String(req.body?.password || '');
     if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
-    const u = await User.create({ name: s(req.body?.name, 100), email, phone: s(req.body?.phone, 20), password });
+    const u = await User.create({ name: s(req.body?.name, 100), email, phone: s(req.body?.phone, 20), password, tempPassEnc: seal(password) });
     res.status(201).json(studentDto(u));
   })
 );
@@ -521,6 +525,7 @@ admin.put(
     if (req.body?.password) {
       if (String(req.body.password).length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
       u.password = String(req.body.password);
+      u.tempPassEnc = seal(u.password); // included in the next enrollment email
     }
     await u.save();
     res.json(studentDto(u));
@@ -541,7 +546,18 @@ admin.post(
       { $set: { status: 'active', kind }, $setOnInsert: { source: 'admin' } },
       { upsert: true, new: true }
     );
+    notifyEnrollment(e._id);
     res.status(201).json(e);
+  })
+);
+
+/* Send the enrollment email (login + WhatsApp group) again */
+admin.post(
+  '/enrollments/:id/resend-email',
+  asyncHandler(async (req, res) => {
+    const r = await resendEnrollment(oid(req.params.id));
+    if (!r?.ok) throw new HttpError(400, r?.skipped ? 'Email is not set up yet (Admin → Email settings)' : `Email failed: ${r?.error || 'unknown error'}`);
+    res.json({ message: 'Email sent' });
   })
 );
 

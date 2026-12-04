@@ -20,6 +20,7 @@ const courseSchema = new Schema({
   fee: str,
   technologies: strList,
   highlights: strList,
+  whatsappGroup: { type: String, trim: true, default: '', maxlength: 300, match: [/^(https:\/\/\S+)?$/, 'WhatsApp group link must be a full https:// link'] }, // WhatsApp group invite link – shown only to enrolled students
   syllabus: {
     type: [{ module: { type: String, trim: true }, topics: [String] }],
     default: [],

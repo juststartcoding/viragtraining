@@ -10,6 +10,7 @@ import lmsRoutes from './lms.js';
 import certificateRoutes from './certificates.js';
 import admissionRoutes from './admissions.js';
 import coachingRoutes from './coaching.js';
+import emailRoutes from './email.js';
 import { clearSeoCache } from '../seo.js';
 
 const router = Router();
@@ -30,12 +31,14 @@ router.use('/', admissionRoutes);
 /* ---- Coaching: batches, attendance, fees ---- */
 router.use('/', coachingRoutes);
 
+/* ---- Email (SMTP) settings + log ---- */
+router.use('/', emailRoutes);
+
 /* ---- Content resources (add a new model + one line here to add a new section) ---- */
 // Course fees are only sent to the public when Admin → Site Settings → "Show course fees" is on
 const courseFees = async (course) => {
-  if (await Setting.exists({ showCourseFees: true })) return course;
-  const { fee, ...rest } = course;
-  return rest;
+  const { fee, whatsappGroup, ...rest } = course; // group link is only for admitted students
+  return (await Setting.exists({ showCourseFees: true })) ? { ...rest, fee } : rest;
 };
 router.use('/courses', crudRouter(Course, { searchFields: ['title', 'shortDescription', 'technologies'], transform: courseFees }));
 router.use('/products', crudRouter(Product, { searchFields: ['title', 'shortDescription', 'features'] }));
