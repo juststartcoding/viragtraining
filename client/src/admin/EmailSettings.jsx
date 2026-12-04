@@ -51,7 +51,7 @@ export default function EmailSettings() {
 
   const load = (d) => {
     setCfg(d);
-    setF({ host: d.host || '', port: d.port || 465, secure: d.secure ?? true, user: d.user || '', pass: '', fromName: d.fromName || '', fromEmail: d.fromEmail || '', replyTo: d.replyTo || '', enabled: d.enabled !== false });
+    setF({ host: d.host || '', port: d.port || 465, secure: d.secure ?? true, user: d.user || '', pass: '', fromName: d.fromName || '', fromEmail: d.fromEmail || '', replyTo: d.replyTo || '', enabled: d.enabled !== false, paymentReminders: d.paymentReminders !== false });
   };
   useEffect(() => {
     api.get('/admin/email-settings').then(({ data }) => load(data)).catch((e) => toast.error(errMsg(e)));
@@ -93,7 +93,7 @@ export default function EmailSettings() {
     <div className="max-w-4xl">
       <div className="mb-6">
         <h1 className="flex items-center gap-2 text-2xl"><FaEnvelope className="text-brand-600" /> Email</h1>
-        <p className="text-sm text-slate-500">When a student is enrolled (online course, live batch, webinar, or a confirmed classroom admission) they get an email with their login (username + password) and the WhatsApp group link.</p>
+        <p className="text-sm text-slate-500">When a student is enrolled (online course, live batch, webinar, or a confirmed classroom admission) they get an email with their login (username + password) and the WhatsApp group link. People who leave the payment unfinished get a reminder.</p>
       </div>
 
       <div className={`mb-6 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${cfg.configured ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
@@ -129,6 +129,9 @@ export default function EmailSettings() {
           <label className="block"><span className="label">Reply-to (optional)</span><input className="input" value={f.replyTo} onChange={set('replyTo')} /></label>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-600" checked={f.enabled} onChange={set('enabled')} /> Send emails to students</label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 accent-brand-600" checked={f.paymentReminders} onChange={set('paymentReminders')} />
+          <span>Payment reminders – if someone reaches the payment page but does not pay, email them a “Complete payment” link (after 30 minutes, and once more after 24 hours). Not sent if they paid or already submitted the UTR.</span>
+        </label>
         <p className="text-xs text-slate-500">The password is stored encrypted and is never shown again.</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={save} disabled={busy === 'save'} className="btn btn-primary"><FaSave /> {busy === 'save' ? 'Saving…' : 'Save'}</button>

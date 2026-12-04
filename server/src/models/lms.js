@@ -195,6 +195,8 @@ const orderSchema = new Schema(
     proofImage: str,
     proofSubmittedAt: { type: Date, default: null },
     rejectReason: { ...str, maxlength: 300 },
+    // "your payment is pending" reminder emails (0, 1 = after 30 min, 2 = after 24 h)
+    remindersSent: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

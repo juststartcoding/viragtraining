@@ -31,6 +31,7 @@ export function mailConfig() {
     fromName: e.SMTP_FROM_NAME || '',
     fromEmail: e.SMTP_FROM || e.SMTP_USER || '',
     replyTo: '',
+    paymentReminders: e.PAYMENT_REMINDERS !== 'false',
     source: e.SMTP_HOST ? 'env' : 'none',
   };
 }
@@ -175,3 +176,33 @@ export async function webinarEmail({ name, email, webinar, joinLink }) {
   );
   return sendMail({ to: email, subject: `Registered – ${webinar.title}`, html, text: `${webinar.title}\n${when}\n${joinLink || ''}`, kind: 'webinar' });
 }
+
+/** Buyer opened the payment step but did not finish */
+export async function paymentPendingEmail({ name, email, title, kindLabel, amount, payUrl, upiId, upiName, second }) {
+  const site = await siteInfo();
+  const rs = `₹${Number(amount).toLocaleString('en-IN')}`;
+  const upi = upiId
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#fff7ed;border-radius:12px;margin:18px 0"><tr><td style="padding:16px 18px;font-size:14px;line-height:1.8">
+        <b style="color:#9a3412">Pay by UPI</b><br>
+        Send <b>${esc(rs)}</b> to UPI ID <b style="font-family:Consolas,monospace">${esc(upiId)}</b>${upiName ? ` (${esc(upiName)})` : ''}<br>
+        <span style="color:#7c2d12;font-size:13px">After paying, open the link below and enter the UTR / transaction ID so we can confirm your seat.</span>
+      </td></tr></table>`
+    : '';
+  const html = layout(
+    site,
+    second ? 'Your seat is still waiting ⏳' : 'Your payment is pending',
+    `<p style="font-size:15px;line-height:1.6;margin:0">Hi ${esc(name || 'there')},<br>You started enrolling in <b>${esc(title)}</b>${kindLabel ? ` (${esc(kindLabel)})` : ''} but the payment is not complete yet.</p>
+     ${lines([['Amount', rs]])}
+     ${upi}
+     ${btn(payUrl, 'Complete payment')}
+     <p style="font-size:13px;color:#64748b;margin-top:22px">Already paid? Please ignore this email${site.whatsapp ? ` or WhatsApp us the payment screenshot at +${esc(site.whatsapp)}` : ''}. Facing a problem? Just reply to this email.</p>`
+  );
+  const text = `Hi ${name},
+Your payment of ${rs} for ${title} is pending.
+${upiId ? `Pay by UPI to ${upiId}, then enter the UTR on the page.
+` : ''}Complete payment: ${payUrl}
+`;
+  return sendMail({ to: email, subject: `${second ? 'Reminder: ' : ''}Complete your enrollment – ${title}`, html, text, kind: 'payment-reminder' });
+}
+
+export const siteUrl = async () => (await siteInfo()).url;

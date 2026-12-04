@@ -28,6 +28,7 @@ function view() {
     fromName: c.fromName,
     fromEmail: c.fromEmail,
     replyTo: c.replyTo,
+    paymentReminders: c.paymentReminders !== false,
   };
 }
 
@@ -55,6 +56,7 @@ admin.put(
     doc.replyTo = s(b.replyTo, 150).toLowerCase();
     if (doc.replyTo && !EMAIL_RX.test(doc.replyTo)) throw new HttpError(400, 'Reply-to email is not valid');
     if (typeof b.enabled === 'boolean') doc.enabled = b.enabled;
+    if (typeof b.paymentReminders === 'boolean') doc.paymentReminders = b.paymentReminders;
     await doc.save();
     await loadMailSettings();
     res.json(view());

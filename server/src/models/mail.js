@@ -15,6 +15,7 @@ const mailSettingsSchema = new Schema(
     fromName: { type: String, trim: true, default: '' },
     fromEmail: { type: String, trim: true, default: '' },
     replyTo: { type: String, trim: true, default: '' },
+    paymentReminders: { type: Boolean, default: true }, // email buyers who left the payment unfinished
   },
   { timestamps: true }
 );
