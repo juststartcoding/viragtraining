@@ -11,7 +11,7 @@ import { protect } from '../middleware/auth.js';
 import { protectStudent } from './lms.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
 import { seal } from '../utils/secretBox.js';
-import { notifyAdmission, resendAdmission } from '../utils/notify.js';
+import { notifyAdmission, resendAdmission, notifyReview } from '../utils/notify.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -220,9 +220,11 @@ admin.put(
     const a = await Admission.findById(oid(req.params.id));
     if (!a) throw new HttpError(404, 'Admission not found');
     const wasConfirmed = a.status === 'confirmed';
+    const wasStatus = a.status;
     await applyAdminFields(a, req.body || {});
     await a.save();
     if (!wasConfirmed && a.status === 'confirmed' && req.body?.sendEmail !== false) notifyAdmission(a._id);
+    if (wasStatus !== 'completed' && a.status === 'completed') notifyReview(a.user, a.courseTitle);
     res.json(a);
   })
 );

@@ -5,6 +5,12 @@ import { protect } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/helpers.js';
 import { seal } from '../utils/secretBox.js';
 import { loadMailSettings, mailConfig, mailEnabled, sendMail, verifySmtp } from '../utils/mailer.js';
+import { askReview } from '../utils/notify.js';
+import { Enrollment, Batch, User } from '../models/lms.js';
+import { Admission } from '../models/admission.js';
+import { ClassBatch } from '../models/coaching.js';
+import { Setting } from '../models/index.js';
+import mongoose from 'mongoose';
 
 const router = Router();
 const admin = Router();
@@ -96,6 +102,46 @@ admin.get(
   '/email-log',
   asyncHandler(async (req, res) => {
     res.json(await EmailLog.find().sort({ createdAt: -1 }).limit(100).lean());
+  })
+);
+
+/**
+ * Ask a whole batch (live or classroom) – or one student – for a Google review.
+ * Students already asked are skipped unless `again` is true.
+ */
+admin.post(
+  '/review-requests',
+  asyncHandler(async (req, res) => {
+    const { kind, id, again } = req.body || {};
+    if (!mongoose.isValidObjectId(id)) throw new HttpError(400, 'Invalid id');
+    if (!(await Setting.exists({ googleReviewUrl: { $gt: '' } }))) throw new HttpError(400, 'Add your Google review link first (Site Settings → Reviews & followers)');
+    if (!mailEnabled()) throw new HttpError(400, 'Email is not set up yet (Admin → Email)');
+    let users = [];
+    let title = '';
+    if (kind === 'batch') {
+      const b = await Batch.findById(id).select('title').lean();
+      if (!b) throw new HttpError(404, 'Batch not found');
+      title = b.title;
+      users = (await Enrollment.find({ batch: id, status: 'active' }).select('user').lean()).map((e) => e.user);
+    } else if (kind === 'classBatch') {
+      const b = await ClassBatch.findById(id).populate('course', 'title').lean();
+      if (!b) throw new HttpError(404, 'Batch not found');
+      title = b.course?.title || b.name;
+      users = (await Admission.find({ batch: id, status: { $in: ['confirmed', 'completed'] } }).select('user').lean()).map((a) => a.user);
+    } else if (kind === 'student') {
+      const u = await User.findById(id).select('_id').lean();
+      if (!u) throw new HttpError(404, 'Student not found');
+      title = String(req.body?.title || 'your training').slice(0, 150);
+      users = [u._id];
+    } else throw new HttpError(400, 'Invalid kind');
+    const out = { sent: 0, alreadyAsked: 0, failed: 0 };
+    for (const uid of [...new Set(users.map(String))].slice(0, 500)) {
+      const r = await askReview(uid, title, { force: !!again, manual: true });
+      if (r.ok) out.sent++;
+      else if (r.already) out.alreadyAsked++;
+      else out.failed++;
+    }
+    res.json(out);
   })
 );
 

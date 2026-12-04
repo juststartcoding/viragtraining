@@ -7,7 +7,8 @@
 import mongoose from 'mongoose';
 import { Enrollment, WebinarRegistration, Webinar, User } from '../models/lms.js';
 import { Admission } from '../models/admission.js';
-import { enrollmentEmail, webinarEmail, queueMail } from './mailer.js';
+import { enrollmentEmail, webinarEmail, reviewRequestEmail, queueMail } from './mailer.js';
+import { Setting } from '../models/index.js';
 import { open } from './secretBox.js';
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -98,3 +99,16 @@ export async function resendAdmission(id) {
 export const notifyEnrollment = (id) => id && queueMail(sendEnrollment(id));
 export const notifyAdmission = (id) => id && queueMail(sendAdmission(id));
 export const notifyWebinar = (id) => id && queueMail(sendWebinar(id));
+
+/** Google review request – each student is asked once (claimed atomically on the user) */
+async function sendReview(userId, title, { force = false, manual = false } = {}) {
+  const s = await Setting.findOne().select('googleReviewUrl reviewRequests').lean();
+  if (!s?.googleReviewUrl || (!manual && !force && s.reviewRequests === false)) return { ok: false, skipped: true }; // the switch only stops automatic requests
+  const u = await User.findOneAndUpdate({ _id: userId, active: { $ne: false }, ...(force ? {} : { reviewAskedAt: null }) }, { $set: { reviewAskedAt: new Date() } }, { new: true }).lean();
+  if (!u) return { ok: false, skipped: true, already: true };
+  const r = await reviewRequestEmail({ name: u.name, email: u.email, title });
+  if (!r.ok && !force) await User.updateOne({ _id: u._id }, { $set: { reviewAskedAt: null } }); // retry next time
+  return r;
+}
+export const notifyReview = (userId, title) => userId && queueMail(sendReview(userId, title));
+export const askReview = sendReview;

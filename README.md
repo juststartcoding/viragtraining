@@ -41,6 +41,13 @@ For reliable confirmation, also add a webhook in the Razorpay Dashboard: URL `ht
 - If the email already has an account, they are enrolled into it and asked to log in with their own password (no password is exposed).
 - Turn the setting off to charge the batch price again (Razorpay / UPI); the price saved on each batch is kept.
 
+## Reviews & followers
+
+- **Site Settings → Reviews & followers**: paste the Google review link (Google Business Profile → "Ask for reviews"). Students are emailed a "Rate us on Google ⭐" request automatically when they finish an online course, get a released certificate, or their classroom admission is marked completed – each student only once.
+- **Ask for Google reviews** buttons: live batch page, classroom batch page (whole batch, skips students already asked) and student detail (one student, can ask again).
+- Students see a "Rate us on Google" + Follow us card in their dashboard; every email has Follow us buttons (from Site Settings → Social links).
+- **Admin → Social Post Maker**: Instagram/Facebook poster (square, 4:5, story) + caption with hashtags for any batch, webinar or course. Download, copy caption, or share straight to Instagram/Facebook from a phone.
+
 ## Enrollment emails & WhatsApp groups
 
 - **Admin → Email (SMTP)**: enter the SMTP account (Gmail App Password, CyberPanel mailbox, Zoho…), send a test, see the recent email log. The password is stored encrypted.

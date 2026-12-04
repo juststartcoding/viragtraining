@@ -6,6 +6,7 @@ import {
   FaUserPlus, FaRupeeSign, FaClipboardList, FaCalendarAlt, FaCheck, FaTimes, FaBan,
 } from 'react-icons/fa';
 import { api, useApi, errMsg, assetUrl } from '../lib/api';
+import ReviewRequestButton from './ReviewRequestButton';
 import { fmtDateTime, fmtDate, inr, toLocalInput, rupees } from '../lib/format';
 import { Loader } from '../components/ui';
 import { Modal } from '../components/lms';
@@ -238,7 +239,10 @@ export function BatchManage() {
           <h1 className="text-2xl">{batch.title}</h1>
           <p className="text-sm text-slate-500">{batch.schedule} · {batch.platform} · starts {fmtDate(batch.startDate)}</p>
         </div>
-        <a href={`/batches/${batch.slug}`} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm"><FaExternalLinkAlt /> Landing page</a>
+        <div className="flex flex-wrap gap-2">
+          <ReviewRequestButton kind="batch" id={batch._id} />
+          <a href={`/batches/${batch.slug}`} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm"><FaExternalLinkAlt /> Landing page</a>
+        </div>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -441,6 +445,7 @@ function StudentDetail({ id, onClose }) {
         <p className="text-sm text-slate-500">{user.email} · {user.phone} · joined {fmtDate(user.createdAt)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {user.phone && <a href={waLink(user.phone)} target="_blank" rel="noreferrer" className="btn btn-sm bg-[#25D366] text-white"><FaWhatsapp /> WhatsApp</a>}
+          <ReviewRequestButton kind="student" id={user._id} title={enrollments.find((e) => e.status === 'active')?.course?.title || enrollments.find((e) => e.status === 'active')?.batch?.title || admissions?.[0]?.courseTitle} label="Ask for Google review" />
           <button onClick={() => update({ active: !user.active }, user.active ? 'Account disabled' : 'Account enabled')} className={`btn btn-sm ${user.active ? 'btn-danger' : 'btn-primary'}`}>{user.active ? 'Disable account' : 'Enable account'}</button>
         </div>
 

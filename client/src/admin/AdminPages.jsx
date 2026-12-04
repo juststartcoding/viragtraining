@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   FaTachometerAlt, FaGraduationCap, FaLaptopCode, FaCogs, FaBriefcase, FaComments, FaInbox, FaSlidersH,
   FaUserShield, FaSignOutAlt, FaExternalLinkAlt, FaBars, FaTrash, FaPlus, FaPhoneAlt, FaWhatsapp,
-  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate, FaLayerGroup, FaClipboardCheck, FaRupeeSign, FaCalendarCheck, FaCreditCard, FaEnvelope,
+  FaPlayCircle, FaChalkboard, FaVideo, FaUsers, FaReceipt, FaAward, FaPaintBrush, FaUserGraduate, FaLayerGroup, FaClipboardCheck, FaRupeeSign, FaCalendarCheck, FaCreditCard, FaEnvelope, FaBullhorn,
 } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -32,6 +32,7 @@ const MENU = [
   { to: '/admin/orders', label: 'Orders', icon: FaReceipt },
   { to: '/admin/payment-gateway', label: 'Payments (UPI / Gateway)', icon: FaCreditCard },
   { to: '/admin/email-settings', label: 'Email (SMTP)', icon: FaEnvelope },
+  { to: '/admin/social-posts', label: 'Social Post Maker', icon: FaBullhorn },
   { heading: 'Certificates' },
   { to: '/admin/certificates', label: 'Training Certificates', icon: FaAward },
   { to: '/admin/certificate-templates', label: 'Certificate Designer', icon: FaPaintBrush },
@@ -282,6 +283,13 @@ const SETTING_GROUPS = [
   { title: 'General', fields: [['siteName', 'Site name'], ['tagline', 'Tagline'], ['logo', 'Logo (optional)', 'image']] },
   { title: 'Contact', fields: [['phone', 'Phone'], ['whatsapp', 'WhatsApp number (with country code, e.g. 919876543210)'], ['email', 'Email'], ['workingHours', 'Working hours'], ['address', 'Address', 'textarea'], ['paymentInstructions', 'Manual payment instructions (UPI ID / bank details – shown when Razorpay is not configured)', 'textarea'], ['mapEmbedUrl', 'Google Maps embed URL (https://www.google.com/maps/embed?...)']] },
   { title: 'Live batches', fields: [['freeLiveBatches', 'Free enrollment for live batches – no payment. Visitors join with name, email & mobile; their account is created automatically and the login is emailed to them. Turn off to charge the batch price again.', 'checkbox']] },
+  {
+    title: 'Reviews & followers',
+    fields: [
+      ['googleReviewUrl', 'Google review link (Google Business Profile → “Ask for reviews” → copy link, e.g. https://g.page/r/XXXX/review)'],
+      ['reviewRequests', 'Automatically email students a “Rate us on Google” request when they complete an online course, get a certificate, or their classroom training is marked completed (each student is asked once)', 'checkbox'],
+    ],
+  },
   { title: 'Courses', fields: [['showCourseFees', 'Show course fees on the website (when off, visitors see “Get fee details” and are asked to enquire)', 'checkbox'], ['certificatePrefix', 'Training certificate number prefix (e.g. VTS → VTS/2026/0001)']] },
   {
     title: 'SEO & Analytics',

@@ -113,6 +113,8 @@ const settingSchema = new Schema(
     workingHours: str,
     showCourseFees: { type: Boolean, default: false }, // classroom course fees on the public site
     freeLiveBatches: { type: Boolean, default: true }, // live batches: no payment, join with name/email/phone
+    googleReviewUrl: str, // Google Business Profile → "Ask for reviews" link (https://g.page/r/…/review)
+    reviewRequests: { type: Boolean, default: true }, // email students a review request after completing a course
     certificatePrefix: { ...str, default: 'VTS' },
     upiId: str, // e.g. yourname@okhdfcbank – QR with amount is generated from this
     upiName: str, // payee name shown in the UPI app

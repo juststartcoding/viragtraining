@@ -8,7 +8,7 @@ import { fmtDateTime, fmtTime, fmtDate, inr, googleCalendarUrl } from '../../lib
 import { useStudent } from '../../context/StudentContext';
 import { Seo, PageHeader, SkeletonGrid, Empty, Loader, SectionHeading, FitImage } from '../../components/ui';
 import { Reveal } from '../../components/Effects';
-import { WebinarCard, CheckList, Faqs, Person, Countdown, ManualPaymentModal } from '../../components/lms';
+import { WebinarCard, CheckList, Faqs, Person, Countdown, ManualPaymentModal, FollowUs } from '../../components/lms';
 import NotFound from '../NotFound';
 
 const isOver = (w) => new Date(w.startsAt).getTime() + w.durationMins * 60000 < Date.now();
@@ -62,6 +62,7 @@ function Success({ data, w }) {
         <a href={googleCalendarUrl({ title: info.title, startsAt: info.startsAt, durationMins: info.durationMins, details: data.joinLink ? `Join: ${data.joinLink}` : '' })} target="_blank" rel="noreferrer" className="btn btn-outline"><FaGoogle /> Add to Google Calendar</a>
         <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noreferrer" className="btn bg-[#25D366] text-white hover:bg-[#1ebe5b]"><FaWhatsapp /> Invite friends on WhatsApp</a>
       </div>
+      <FollowUs className="mt-5 border-t border-slate-100 pt-4 [&>div:last-child]:justify-center" />
     </div>
   );
 }

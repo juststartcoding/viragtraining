@@ -55,7 +55,8 @@ const makeTransport = (c) =>
 async function siteInfo() {
   const s = (await Setting.findOne().lean()) || {};
   const url = (process.env.SITE_URL || (process.env.CLIENT_URL || '').split(',')[0] || 'https://viragtrainingsolutions.com').trim().replace(/\/$/, '');
-  return { name: s.siteName || 'Virag Training Solutions', phone: s.phone || '', email: s.email || '', whatsapp: (s.whatsapp || '').replace(/\D/g, ''), address: s.address || '', url };
+  const socials = Object.entries(s.socials || {}).filter(([, v]) => /^https?:\/\//.test(v || ''));
+  return { name: s.siteName || 'Virag Training Solutions', phone: s.phone || '', email: s.email || '', whatsapp: (s.whatsapp || '').replace(/\D/g, ''), address: s.address || '', url, socials, reviewUrl: /^https?:\/\//.test(s.googleReviewUrl || '') ? s.googleReviewUrl : '' };
 }
 
 /** Sends one email; resolves to { ok, skipped?, error? } and records it in EmailLog */
@@ -107,6 +108,16 @@ const esc = (s = '') => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp
 const btn = (href, label, color = '#2550eb') =>
   `<a href="${esc(href)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;margin:6px 6px 0 0">${esc(label)}</a>`;
 
+const SOCIAL_NAME = { facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', twitter: 'X (Twitter)' };
+const SOCIAL_COLOR = { facebook: '#1877f2', instagram: '#d6249f', youtube: '#ff0000', linkedin: '#0a66c2', twitter: '#111111' };
+/** "Follow us" links in every email (from Admin → Site Settings → Social links) */
+const followRow = (site) =>
+  site.socials?.length
+    ? `<tr><td style="padding:16px 28px;border-top:1px solid #eef2f7;font-size:13px;color:#334155"><b>Follow us for free classes, tips &amp; job updates:</b><br>${site.socials
+        .map(([k, v]) => `<a href="${esc(v)}" style="display:inline-block;margin:8px 8px 0 0;padding:7px 14px;border-radius:999px;background:${SOCIAL_COLOR[k] || '#334155'};color:#fff;text-decoration:none;font-weight:700;font-size:12px">${esc(SOCIAL_NAME[k] || k)}</a>`)
+        .join('')}</td></tr>`
+    : '';
+
 function layout(site, title, body) {
   return `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Segoe UI,Arial,sans-serif;color:#1f2937">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px"><tr><td align="center">
@@ -116,6 +127,7 @@ function layout(site, title, body) {
       <h1 style="margin:0 0 14px;font-size:22px;color:#0f172a">${esc(title)}</h1>
       ${body}
     </td></tr>
+    ${followRow(site)}
     <tr><td style="padding:18px 28px;background:#f8fafc;color:#64748b;font-size:12px;line-height:1.6">
       ${esc(site.name)}${site.address ? ` · ${esc(site.address)}` : ''}<br>
       ${site.phone ? `Phone: ${esc(site.phone)} · ` : ''}${site.email ? `Email: ${esc(site.email)} · ` : ''}<a href="${esc(site.url)}" style="color:#2550eb">${esc(site.url.replace(/^https?:\/\//, ''))}</a>
@@ -206,3 +218,20 @@ ${upiId ? `Pay by UPI to ${upiId}, then enter the UTR on the page.
 }
 
 export const siteUrl = async () => (await siteInfo()).url;
+
+/** "Rate us on Google" – sent once per student after they finish a course */
+export async function reviewRequestEmail({ name, email, title }) {
+  const site = await siteInfo();
+  if (!site.reviewUrl) return { ok: false, skipped: true };
+  const html = layout(
+    site,
+    `Congratulations, ${name || 'there'}! 🎓`,
+    `<p style="font-size:15px;line-height:1.6;margin:0">Thank you for learning <b>${esc(title)}</b> with us. We hope the training helped you grow.</p>
+     <p style="font-size:15px;line-height:1.6">Could you spare <b>1 minute</b> to share your experience on Google? Your review helps other students find good training – and it means a lot to our trainers. 🙏</p>
+     <p style="font-size:26px;letter-spacing:4px;margin:10px 0 4px">⭐⭐⭐⭐⭐</p>
+     ${btn(site.reviewUrl, 'Write a Google review', '#f59e0b')}
+     <p style="font-size:13px;color:#64748b;margin-top:22px">Not happy with something? Just reply to this email – we read every message and will make it right.</p>`
+  );
+  const text = `Hi ${name},\nThank you for learning ${title} with us! Please share your experience on Google (1 minute): ${site.reviewUrl}\n`;
+  return sendMail({ to: email, subject: `How was your ${title} training? ⭐`, html, text, kind: 'review' });
+}

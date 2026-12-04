@@ -12,7 +12,7 @@ import { PaymentSettings } from '../models/paymentSettings.js';
 import { studentImageUpload } from './upload.js';
 import { seal } from '../utils/secretBox.js';
 import { baseUrl } from '../seo.js';
-import { notifyEnrollment, notifyWebinar, resendEnrollment } from '../utils/notify.js';
+import { notifyEnrollment, notifyWebinar, resendEnrollment, notifyReview, askReview } from '../utils/notify.js';
 import { mailEnabled } from '../utils/mailer.js';
 
 const router = Router();
@@ -262,8 +262,10 @@ router.post(
     else if (req.body?.completed === true) set.add(lessonId);
     e.completedLessons = [...set].filter((x) => lessonIds.includes(x));
     e.lastLesson = lessonId;
-    if (!e.completedAt && lessonIds.length && e.completedLessons.length >= lessonIds.length) e.completedAt = new Date();
+    const finished = !e.completedAt && lessonIds.length && e.completedLessons.length >= lessonIds.length;
+    if (finished) e.completedAt = new Date();
     await e.save();
+    if (finished) notifyReview(req.user._id, course.title);
     res.json({ completedLessons: e.completedLessons.map(String), completedAt: e.completedAt });
   })
 );

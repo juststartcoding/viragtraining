@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { FaCheckCircle, FaChevronDown, FaTimes, FaWhatsapp, FaClock, FaCalendarAlt, FaPlayCircle, FaUsers, FaVideo, FaBookOpen } from 'react-icons/fa';
+import { FaCheckCircle, FaChevronDown, FaTimes, FaWhatsapp, FaClock, FaCalendarAlt, FaPlayCircle, FaUsers, FaVideo, FaBookOpen, FaFacebookF, FaInstagram, FaYoutube, FaLinkedinIn, FaTwitter, FaStar } from 'react-icons/fa';
 import { useStudent } from '../context/StudentContext';
 import { useSettings } from '../context/SettingsContext';
 import { api, assetUrl, errMsg } from '../lib/api';
@@ -373,6 +373,7 @@ export function JoinBatchModal({ batch, onClose, onJoined }) {
         <Link to={done.login ? '/dashboard?tab=classes' : `/login?next=${encodeURIComponent('/dashboard?tab=classes')}`} onClick={onClose} className="btn btn-primary mt-4 w-full">
           {done.login ? 'Go to My Classes →' : 'Log in'}
         </Link>
+        <FollowUs className="mt-5 border-t border-slate-100 pt-4 text-center [&>div:last-child]:justify-center" />
       </Modal>
     );
   }
@@ -487,5 +488,52 @@ export function WhatsAppGroupButton({ href, className = '', label = 'Join WhatsA
     <a href={href} target="_blank" rel="noreferrer" className={`btn btn-sm bg-green-600 text-white hover:bg-green-700 ${className}`}>
       <FaWhatsapp /> {label}
     </a>
+  );
+}
+
+const SOCIAL = {
+  instagram: [FaInstagram, 'Instagram', 'bg-gradient-to-br from-fuchsia-500 via-pink-500 to-amber-400'],
+  facebook: [FaFacebookF, 'Facebook', 'bg-[#1877f2]'],
+  youtube: [FaYoutube, 'YouTube', 'bg-[#ff0000]'],
+  linkedin: [FaLinkedinIn, 'LinkedIn', 'bg-[#0a66c2]'],
+  twitter: [FaTwitter, 'X', 'bg-slate-900'],
+};
+
+/** "Follow us" buttons from Site Settings → Social links */
+export function FollowUs({ title = 'Follow us for free classes, tips & job updates', className = '' }) {
+  const { settings } = useSettings();
+  const links = Object.entries(SOCIAL).filter(([k]) => /^https?:\/\//.test(settings.socials?.[k] || ''));
+  if (!links.length) return null;
+  return (
+    <div className={className}>
+      {title && <div className="mb-2 text-sm font-semibold text-slate-700">{title}</div>}
+      <div className="flex flex-wrap gap-2">
+        {links.map(([k, [I, label, bg]]) => (
+          <a key={k} href={settings.socials[k]} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 ${bg}`}>
+            <I /> {label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** "Rate us on Google" + follow buttons – shown to students */
+export function RateUsCard({ className = '' }) {
+  const { settings } = useSettings();
+  const review = /^https?:\/\//.test(settings.googleReviewUrl || '') ? settings.googleReviewUrl : '';
+  const hasSocial = Object.keys(SOCIAL).some((k) => settings.socials?.[k]);
+  if (!review && !hasSocial) return null;
+  return (
+    <div className={`card flex flex-col gap-5 p-5 md:flex-row md:items-center md:justify-between ${className}`}>
+      {review && (
+        <div>
+          <div className="text-lg font-bold text-slate-900">Enjoying your training? <span className="text-amber-500">★★★★★</span></div>
+          <p className="text-sm text-slate-500">A 1-minute Google review helps other students find us.</p>
+          <a href={review} target="_blank" rel="noreferrer" className="btn btn-sm mt-3 bg-amber-500 text-white hover:bg-amber-600"><FaStar /> Rate us on Google</a>
+        </div>
+      )}
+      <FollowUs title={review ? 'Follow us' : undefined} />
+    </div>
   );
 }

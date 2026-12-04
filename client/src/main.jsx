@@ -44,6 +44,7 @@ const AttendanceAdmin = lazy(() => import('./admin/coaching/AttendanceAdmin'));
 const FeesAdmin = lazy(() => import('./admin/coaching/FeesAdmin'));
 const PaymentGateway = lazy(() => import('./admin/PaymentGateway'));
 const EmailSettings = lazy(() => import('./admin/EmailSettings'));
+const SocialPosts = lazy(() => import('./admin/SocialPosts'));
 const CertificateDesigner = lazy(() => import('./admin/CertificateDesigner'));
 const Certificate = lazy(() => import('./pages/student/Certificate'));
 
@@ -101,6 +102,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="fees" element={<FeesAdmin />} />
               <Route path="payment-gateway" element={<PaymentGateway />} />
               <Route path="email-settings" element={<EmailSettings />} />
+              <Route path="social-posts" element={<SocialPosts />} />
               <Route path="certificate-templates" element={<CertificateDesigner />} />
             </Route>
           </Routes>

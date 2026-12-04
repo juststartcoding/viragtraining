@@ -8,6 +8,7 @@ import { protect } from '../middleware/auth.js';
 import { protectStudent } from './lms.js';
 import { asyncHandler, escapeRegex, HttpError } from '../utils/helpers.js';
 import { seal } from '../utils/secretBox.js';
+import { notifyReview } from '../utils/notify.js';
 
 const router = Router();
 const s = (v, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -52,6 +53,8 @@ async function findOrCreateStudent({ name, email, phone, password }) {
 const withRelease = (doc, status) => {
   if (status === 'released' && !doc.releasedAt) doc.releasedAt = new Date();
 };
+/** certificate in hand → good moment to ask for a Google review */
+const askReviewIfReleased = (c) => c.status === 'released' && c.user && notifyReview(c.user, c.courseName);
 
 /* ============================== Admin ============================== */
 const admin = Router();
@@ -174,6 +177,7 @@ admin.post(
     const cert = new TrainingCertificate({ ...data, user: user._id, certificateNo });
     withRelease(cert, cert.status);
     await cert.save();
+    askReviewIfReleased(cert);
     res.status(201).json({ certificate: cert, account });
   })
 );
@@ -203,6 +207,7 @@ admin.post(
         });
         withRelease(cert, cert.status);
         await cert.save();
+        askReviewIfReleased(cert);
         created.push({ name: cert.studentName, certificateNo: cert.certificateNo });
       } catch (e) {
         errors.push(`Row ${i + 1} (${r.name || r.email || '?'}): ${e.message}`);
@@ -226,6 +231,7 @@ admin.put(
     cert.set(data);
     withRelease(cert, cert.status);
     await cert.save();
+    askReviewIfReleased(cert);
     res.json(cert);
   })
 );
@@ -238,6 +244,7 @@ admin.post(
     const ids = (req.body?.ids || []).filter(oid);
     const set = { status, ...(status === 'released' ? { releasedAt: new Date() } : {}) };
     const r = await TrainingCertificate.updateMany({ _id: { $in: ids } }, { $set: set });
+    if (status === 'released') (await TrainingCertificate.find({ _id: { $in: ids } }).select('user courseName status').lean()).forEach(askReviewIfReleased);
     res.json({ updated: r.modifiedCount });
   })
 );

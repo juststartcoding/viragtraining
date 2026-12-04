@@ -11,7 +11,7 @@ import { fmtDateTime, fmtDate, inr, googleCalendarUrl } from '../../lib/format';
 import { Seo, Loader, FitImage } from '../../components/ui';
 import MyCertificates from './MyCertificates';
 import MyAdmissions from './MyAdmissions';
-import { ManualPaymentModal, WhatsAppGroupButton } from '../../components/lms';
+import { ManualPaymentModal, WhatsAppGroupButton, RateUsCard } from '../../components/lms';
 
 const TABS = [
   { id: 'courses', label: 'My Courses', icon: FaBookOpen },
@@ -301,6 +301,7 @@ export default function StudentDashboard() {
             {tab === 'orders' && <Orders items={data.orders} onChanged={reload} />}
             {tab === 'profile' && <Profile />}
             {tab === 'certificates' && <MyCertificates />}
+            {tab !== 'profile' && <RateUsCard className="mt-10" />}
           </>
         )}
       </div>

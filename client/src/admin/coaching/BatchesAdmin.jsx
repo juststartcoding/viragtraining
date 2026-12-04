@@ -6,6 +6,7 @@ import { api, useApi, errMsg } from '../../lib/api';
 import { fmtDate, rupees } from '../../lib/format';
 import { Loader } from '../../components/ui';
 import FeeDrawer, { waLink } from './FeeDrawer';
+import ReviewRequestButton from '../ReviewRequestButton';
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const STATUS = { upcoming: 'bg-sky-50 text-sky-700', running: 'bg-emerald-50 text-emerald-700', completed: 'bg-slate-100 text-slate-500' };
@@ -177,7 +178,8 @@ export function BatchDetail() {
           <h1 className="text-2xl">{b.name}</h1>
           <p className="text-sm text-slate-500">{b.course?.title} · {timing(b)}{b.trainer && ` · ${b.trainer}`}{b.room && ` · Room ${b.room}`}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <ReviewRequestButton kind="classBatch" id={id} />
           <button onClick={() => setEditing(true)} className="btn btn-outline btn-sm"><FaEdit /> Edit</button>
           <Link to={`/admin/attendance?batch=${id}`} className="btn btn-primary btn-sm"><FaClipboardCheck /> Take attendance</Link>
         </div>
